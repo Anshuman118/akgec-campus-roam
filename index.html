@@ -15,15 +15,18 @@
 <div class="location"><small id="mode">FREE ROAM</small><strong id="loc">Entrance</strong></div>
 <div class="touch"><span></span><button data-key="w" aria-label="Move forward">↑</button><span></span><button data-key="a" aria-label="Move left">←</button><button data-key="s" aria-label="Move backward">↓</button><button data-key="d" aria-label="Move right">→</button></div><button class="jump" id="jump">JUMP</button>
 <aside id="builder" class="builder-panel hidden" aria-label="Campus Builder">
-<div class="editor-head"><div><h2>Campus Builder</h2></div><button type="button" id="addWall" style="background:#c7f48b;color:#173125;font-size:13px;font-weight:750;padding:0 10px;white-space:nowrap">+ Brick wall</button><button id="closeEditor" title="Return to play" aria-label="Close builder">×</button></div>
+<div class="editor-head"><div><h2>Campus Builder</h2></div><button id="closeEditor" title="Return to play" aria-label="Close builder">×</button></div>
 <div class="editor-scroll">
+<div class="editor-actions" style="grid-template-columns:repeat(6,minmax(0,1fr));margin:0 0 12px">
+<button style="grid-column:span 2" id="addBuilding">+ Building</button><button style="grid-column:span 2" id="addTree">+ Tree</button><button style="grid-column:span 2" id="addRoad">+ Road</button>
+<button style="grid-column:span 3" id="addWall">+ Brick wall</button><button style="grid-column:span 3" id="addSteelGate">+ Steel gate</button></div>
 <div class="editor-label">Campus layout <span style="color:#c7f48b">▲ N</span></div>
 <canvas id="editorMap" class="editor-map" width="310" height="310" aria-label="Drag a campus building to move it"></canvas><div class="editor-map-hint">36 plots · original A–P in the center. Drag an object or choose a plot below.</div>
 <div class="editor-field"><label class="editor-label" for="objectSelect">Selected object</label><select id="objectSelect"></select></div>
 <div class="editor-field"><label class="editor-label" for="plotSelect">Move to plot</label><select id="plotSelect"><option value="">Choose plot</option></select></div>
-<button id="addPhoto" class="photo-add"><span>+ Import from photos</span><small>PHOTO BUILDING</small></button><div class="editor-actions"><button id="addBuilding">+ Building</button><button id="addTree">+ Tree</button><button id="addRoad">+ Road</button></div>
+<button id="addPhoto" class="photo-add"><span>+ Import from photos</span><small>PHOTO BUILDING</small></button>
 <div class="editor-field"><label for="editName" class="editor-label">Name</label><input id="editName" type="text" maxlength="45"></div>
-<div class="editor-section">Transform</div>
+<button id="gateState" class="editor-minor hidden" style="width:100%;margin-bottom:10px">Open gate</button><div class="editor-section">Transform</div>
 <div class="editor-grid"><div class="editor-field"><label class="editor-label" for="editX">East / west</label><input id="editX" type="number" min="-176" max="176" step="1"></div><div class="editor-field"><label class="editor-label" for="editZ">North / south</label><input id="editZ" type="number" min="-176" max="176" step="1"></div></div>
 <div class="editor-field"><label class="editor-label" for="editRotation">Rotation <output id="outRotation">0°</output></label><input type="range" id="editRotation" min="0" max="359" step="5"></div>
 <div class="editor-grid-three"><div class="editor-field"><label class="editor-label" for="editWidth">Width <output id="outWidth">100%</output></label><input type="range" id="editWidth" min="45" max="170" step="5"></div><div class="editor-field"><label class="editor-label" for="editDepth">Depth <output id="outDepth">100%</output></label><input type="range" id="editDepth" min="45" max="220" step="5"></div><div class="editor-field"><label class="editor-label" for="editHeight">Height <output id="outHeight">100%</output></label><input type="range" id="editHeight" min="55" max="150" step="5"></div></div>
@@ -50,4 +53,4 @@
 </div>
 <div class="photo-footer"><span id="photoStatus">Your photos stay in this browser and your exported layout.</span><button id="confirmPhoto" class="confirm" disabled>Add building to campus</button></div>
 </div></div><div id="error" class="error"><div><h2>3D graphics unavailable</h2><p>Try opening this experience in a modern browser with hardware acceleration enabled.</p></div></div>
-<script src="campus.js?v=brick-wall-2"></script></body></html>
+<script src="campus.js?v=steel-gate-1"></script></body></html>
