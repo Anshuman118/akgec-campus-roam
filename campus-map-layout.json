@@ -12,7 +12,7 @@
     "height": 100,
     "windows": "standard",
     "material": "original",
-    "color": null
+    "color": "#965743"
   },
   {
     "id": "guard",
@@ -27,7 +27,7 @@
     "height": 100,
     "windows": "standard",
     "material": "original",
-    "color": null
+    "color": "#965743"
   },
   {
     "id": "admin",
@@ -42,7 +42,7 @@
     "height": 100,
     "windows": "standard",
     "material": "original",
-    "color": null
+    "color": "#965743"
   },
   {
     "id": "library",
@@ -57,7 +57,7 @@
     "height": 100,
     "windows": "standard",
     "material": "original",
-    "color": null
+    "color": "#965743"
   },
   {
     "id": "lecture",
@@ -72,7 +72,7 @@
     "height": 100,
     "windows": "standard",
     "material": "original",
-    "color": null
+    "color": "#965743"
   },
   {
     "id": "garden-west",
@@ -132,6 +132,66 @@
     "height": 150,
     "windows": "standard",
     "material": "brick",
+    "color": "#965743"
+  },
+  {
+    "id": "parking",
+    "kind": "parking",
+    "name": "Main Gate Parking",
+    "x": -178.041,
+    "z": -91.89,
+    "rotation": 324,
+    "floors": 1,
+    "width": 100,
+    "height": 100,
+    "depth": 100,
+    "windows": "standard",
+    "material": "original",
     "color": null
+  },
+  {
+    "id": "canteen",
+    "kind": "canteen",
+    "name": "Canteen",
+    "x": -48.649,
+    "z": -62.162,
+    "rotation": 282,
+    "floors": 1,
+    "width": 100,
+    "height": 100,
+    "depth": 100,
+    "windows": "standard",
+    "material": "original",
+    "color": "#965743"
+  },
+  {
+    "id": "mechanical",
+    "kind": "mechanical",
+    "name": "Mechanical Block",
+    "x": 6.419,
+    "z": -24.324,
+    "rotation": 41,
+    "floors": 3,
+    "width": 100,
+    "height": 100,
+    "depth": 100,
+    "windows": "standard",
+    "material": "original",
+    "color": "#965743"
+  },
+  {
+    "id": "hostel",
+    "kind": "hostel",
+    "name": "Girls’ Hostel",
+    "x": 103.041,
+    "z": -35.473,
+    "rotation": 118,
+    "floors": 4,
+    "width": 100,
+    "height": 100,
+    "depth": 100,
+    "windows": "standard",
+    "material": "original",
+    "color": "#965743"
   }
 ]
