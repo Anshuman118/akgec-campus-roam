@@ -24,7 +24,7 @@ const copy=o=>JSON.parse(JSON.stringify(o));
 const limit=(n,a,b,def)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):def;
 const gardenSize={'garden-west':[20,24],'garden-east':[25,20],'garden-csit':[60,54]};
 const linear=o=>o?.kind==='wall'||o?.kind==='steelGate';
-const kinds=['lamp','steelGate','wall','parking','canteen','mechanical','hostel','arc','guard','library','csit','one','two','three','four','generic','photo','tree','road','gate','tall','admin','garden'];const isBuilding=o=>!!o&&!['lamp','steelGate','wall','tree','road','gate','garden','parking'].includes(o.kind);
+const kinds=['car','lamp','steelGate','wall','parking','canteen','mechanical','hostel','arc','guard','library','csit','one','two','three','four','generic','photo','tree','road','gate','tall','admin','garden'];const isBuilding=o=>!!o&&!['car','lamp','steelGate','wall','tree','road','gate','garden','parking'].includes(o.kind);
 const photoSides=['front','back','left','right','roof'];
 function cleanPhoto(p){let sideData={};for(let side of photoSides){let data=p?.faces?.[side];if(typeof data==='string'&&data.length<=500000&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(data))sideData[side]=data}return {width:limit(p?.width,4,70,24),depth:limit(p?.depth,4,55,16),height:limit(p?.height,3,45,12),faces:sideData}}
 function cleanLayout(list){if(!Array.isArray(list)||list.length>60||!list.length)return null;const seen=new Set();return list.filter(o=>o&&kinds.includes(o.kind)&&typeof o.id==='string'&&!seen.has(o.id)&&(seen.add(o.id),true)).map(o=>({id:o.id.slice(0,60), name:String(o.name||'Object').slice(0,45),kind:o.kind,x:limit(o.x,west,176,0),z:limit(o.z,west,176,0),rotation:limit(o.rotation,0,359,0),...(o.kind==='steelGate'?{open:o.open===true}:{}),width:o.kind==='steelGate'?limit(o.width,2,24,6):linear(o)?limit(o.width,1,100,20):limit(o.width,45,170,100),depth:linear(o)?limit(o.depth,.2,1.5,.4):limit(o.depth,45,220,100),height:linear(o)?limit(o.height,.5,6,2.4):limit(o.height,55,150,100),floors:Math.round(limit(o.floors,['guard','canteen','parking'].includes(o.kind)?1:2,8,3)),windows:['standard','fewer','more','none'].includes(o.windows)?o.windows:'standard',material:['original','brick','smooth','concrete'].includes(o.material)?o.material:'original',color:typeof o.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)?o.color:null,...(o.kind==='photo'?{photo:cleanPhoto(o.photo)}:{})}));}
@@ -485,6 +485,29 @@ function steelGate(o){
  if(!o.open)colliders.push({x:o.x,z:o.z,w,d,angle:o.rotation*Math.PI/180});
  activeSpec=null
 }
+function parkedCar(o){
+ const paint=o.color||'#3974a4',glass='243e4e';
+ shadow(.14,.12,2.34,4.9);
+ box(0,.25,0,1.84,.23,4.35,'252d32');box(0,.4,0,1.88,.51,4.44,paint);
+ box(0,.9,1.59,1.79,.095,1.18,paint);box(0,.9,-1.83,1.79,.1,.73,paint);
+ const base=[[-.88,.91,1.11],[.88,.91,1.11],[.88,.91,-1.59],[-.88,.91,-1.59]],roof=[[-.71,1.48,.48],[.71,1.48,.48],[.71,1.48,-1.09],[-.71,1.48,-1.09]];
+ for(let i=0;i<4;i++){let j=(i+1)%4;quad(base[i],base[j],roof[j],roof[i],tone(i===0?'547889':glass));beamBetween(base[i],roof[i],.09,paint)}
+ box(0,1.47,-.305,1.48,.085,1.65,paint);
+ for(let s of [-1,1]){
+  beamBetween([s*.89,.92,-.26],[s*.72,1.48,-.26],.08,'252e35');
+  box(s*.99,.98,.77,.21,.12,.23,paint);
+  box(s*.65,.68,2.234,.45,.155,.04,'fff3c7');box(s*.65,.69,-2.234,.46,.17,.04,'c63332');
+  for(let z of [-1.42,1.42]){
+   for(let i=0;i<16;i++){let pt=(j,x,r)=>[s*x,.36+r*Math.cos(j*Math.PI/8),z+r*Math.sin(j*Math.PI/8)];
+    quad(pt(i,.76,.34),pt(i+1,.76,.34),pt(i+1,.99,.34),pt(i,.99,.34),tone('191e23'));
+    tri(pt(i,.99,.34),pt(i+1,.99,.34),[s*.99,.36,z],tone('23292c'));
+    tri(pt(i,1,.21),pt(i+1,1,.21),[s,.36,z],tone(i%2?'acbac1':'63707a'))
+   }
+  }
+ }
+ box(0,.51,2.238,.82,.25,.04,'21292e');for(let s of [-1,1])box(0,.5,s*2.266,.46,.12,.025,'ebebdf');
+ colliders.push({x:0,z:0,w:1.98,d:4.5})
+}
 function emitObject(o){
  if(o.kind==='lamp'){
   activeSpec=o;lamp(0,0);cylinder(0,0,0,.19,.13,.36,'35494b',8);activeSpec=null;return
@@ -503,7 +526,7 @@ function emitObject(o){
   activeSpec=null;return
  }
  activeSpec=o;windowIndex=0;let cs=colliders.length,ls=land.length,bs=labels.length,rs=roads.length,gs=greenery.length;
- if(o.kind==='parking')entranceParking(o);else if(o.kind==='mechanical')theatres(o);else if(o.kind==='canteen'||o.kind==='hostel')markedBuilding(o);else if(o.kind==='guard'){let n=building(o.name,0,0,15,12,o.floors,'brick',0,12,0);n.top=4.7}
+ if(o.kind==='car')parkedCar(o);else if(o.kind==='parking')entranceParking(o);else if(o.kind==='mechanical')theatres(o);else if(o.kind==='canteen'||o.kind==='hostel')markedBuilding(o);else if(o.kind==='guard'){let n=building(o.name,0,0,15,12,o.floors,'brick',0,12,0);n.top=4.7}
  else if(o.kind==='csit')csitBlock(o);else if(o.kind==='arc')theatres(o);else if(o.kind==='library')campusLibrary(o);else if(o.kind==='garden'&&gardenSize[o.id])markedGarden(o);else if(o.kind==='gate')gateReference(0,0);else if(o.kind==='tall')tallReference(0,0);else if(o.kind==='admin')administrationReference(0,0);else if(o.kind==='garden')gardenReference(0,0);else if(o.kind==='one')buildingOne(0,0);else if(o.kind==='two')buildingTwo(0,0);else if(o.kind==='three')buildingThree(0,0);else if(o.kind==='four')buildingFour(0,0);else if(o.kind==='photo')photoBuilding(o);else if(o.kind==='generic'){let n=building(o.name,0,0,23,15,o.floors,'brick',0,26,0);n.top=o.floors*3.15+1.5;n.pitch=.09}else if(o.kind==='tree')tree(0,0,1,0);else if(o.kind==='road')path(0,0,8,28,'road');
  let angle=o.rotation*Math.PI/180;
  for(let j=cs;j<colliders.length;j++){let q=colliders[j],p=transformPoint([q.x,0,q.z]);q.x=p[0];q.z=p[2];q.w*=o.width/100;q.d*=o.depth/100;q.angle=(q.angle||0)+angle}
@@ -704,6 +727,7 @@ function drawMap(){
  for(let o of roads){ctx.fillStyle=o.type==='road'?'#929a94':'#6d8170';mapRect(o.x,o.z,o.w,o.d,o.angle||0)}
  for(let wall of layout)if(linear(wall)){ctx.fillStyle=wall.kind==='steelGate'?'#b9d9ed':'#ffb695';mapRect(wall.x,wall.z,wall.width,Math.max(3,wall.depth),wall.rotation*Math.PI/180)}
  for(let o of land){if(o.desc==='sign'){ctx.fillStyle='#bce981';ctx.beginPath();ctx.arc(mx(o.x),mz(o.z),3.6,0,Math.PI*2);ctx.fill();continue}ctx.fillStyle=o.desc==='parking'?'#aeb6bf':o.desc==='garden'?'#84ad61':o.desc==='gate'?'#dfcaab':visited.has(o.name)?'#afca90':'#c78768';if(o.outline){ctx.save();ctx.translate(mx(o.x),mz(o.z));ctx.scale(scaleX,scaleZ);ctx.rotate(o.angle||0);plotShape(ctx,o,layout.find(a=>a.id===o.id));ctx.restore()}else mapRect(o.x,o.z,o.w,o.d,o.angle||0);ctx.fillStyle='#26372b';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(o.grid||'',mx(o.x),mz(o.z)+3)}
+ for(let car of layout)if(car.kind==='car'){ctx.fillStyle=car.color||'#3974a4';mapRect(car.x,car.z,4,7,car.rotation*Math.PI/180)}
  for(let light of layout)if(light.kind==='lamp'){ctx.fillStyle='#ffdc85';ctx.beginPath();ctx.arc(mx(light.x),mz(light.z),2,0,Math.PI*2);ctx.fill()}
  for(let [x,z,s] of greenery){ctx.fillStyle='#23452e';ctx.beginPath();ctx.arc(mx(x),mz(z),1.3*s,0,Math.PI*2);ctx.fill()}
  ctx.fillStyle='#cfe0b7';ctx.font='bold 9px system-ui';ctx.textAlign='left';
