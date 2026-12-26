@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Recover campus saves · AKGEC</title>
+<style>*{box-sizing:border-box}body{background:#10241e;color:#f1f6ed;font:16px/1.55 system-ui;margin:0}main{max-width:680px;padding:40px 20px;margin:auto}a{color:#c7f48b}section{padding:18px;border:1px solid #496158;border-radius:14px;background:#1b342c;margin:14px 0}h1{line-height:1.2}h2{font-size:19px;margin:0}button{font:inherit;font-weight:650;background:#c7f48b;border:0;border-radius:9px;color:#13251c;padding:9px 16px;cursor:pointer}p{color:#d0dfd4;overflow-wrap:anywhere}strong{color:#d5fca6}</style>
+<main><a href="./">← Campus Roam</a><h1>Recover campus saves</h1><p>These drafts belong to this browser. Download a copy to keep your work. Nothing is uploaded or changed.</p><strong id="status" role="status">Checking saved layouts…</strong><div id="results"></div><p id="note"></p></main>
+<script>
+const list=[],statusEl=document.getElementById('status'),out=document.getElementById('results');
+const slots=[['active-marked-v2','akgec-campus-marked-v2','Marked campus'],['active-map-v1','akgec-campus-map-v1','Earlier map'],['active-grid4','akgec-campus-layout-grid4-v1','Original grid']];
+function add(raw,title){
+ if(!raw)return;
+ try{
+ const a=typeof raw==='string'?JSON.parse(raw):raw;
+ if(!Array.isArray(a)||!a.length||!a.every(o=>o&&typeof o.kind==='string'&&typeof o.name==='string'))return;
+ const data=JSON.stringify(a,null,2);
+ if(list.some(v=>v.data===data))return;
+ const buildings=a.filter(o=>!['wall','lamp','tree','steelGate','road','parking','garden','gate'].includes(o.kind));
+ list.push({title,data,walls:a.filter(o=>o.kind==='wall').length,buildings:buildings.map(o=>o.name),count:a.length})
+ }catch{}
+}
+async function scan(){
+ let problem=false;
+ for(const [,key,label] of slots)try{add(localStorage.getItem(key),label+' · browser backup')}catch{problem=true}
+ await new Promise(done=>{
+ try{const req=indexedDB.open('akgec-campus-builder-v3');let absent=false;
+ req.onupgradeneeded=()=>{absent=true;req.transaction.abort()};
+ req.onerror=req.onblocked=()=>{if(!absent)problem=true;done()};
+ req.onsuccess=()=>{const db=req.result;try{
+ if(!db.objectStoreNames.contains('layouts')){db.close();done();return}
+ const tx=db.transaction('layouts','readonly'),st=tx.objectStore('layouts');
+ for(const [key,,label] of slots){const q=st.get(key);q.onsuccess=()=>add(q.result,label+' · saved layout')}
+ tx.oncomplete=()=>{db.close();done()};tx.onabort=()=>{problem=true;db.close();done()}
+ }catch{problem=true;db.close();done()}}
+ }catch{problem=true;done()}
+ });
+ list.sort((a,b)=>b.walls-a.walls||b.count-a.count);
+ statusEl.textContent=list.some(x=>x.walls)?'Drafts with walls are shown first.':'No brick walls found in the available saves.';
+ list.forEach((v,i)=>{
+ const card=document.createElement('section'),title=document.createElement('h2'),info=document.createElement('p'),names=document.createElement('p'),button=document.createElement('button');
+ title.textContent=v.title;info.textContent=v.walls+' brick walls · '+v.buildings.length+' buildings · '+v.count+' objects';names.textContent=v.buildings.join(', ');button.textContent='Download draft '+(i+1);
+ button.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([v.data],{type:'application/json'}));a.download='campus-draft-'+(i+1)+'-'+v.walls+'-walls.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+ card.append(title,info,names,button);out.append(card)
+ });
+ document.getElementById('note').textContent=(problem?'Some browser storage was unavailable. ':'')+'Missing a draft? Use the same device and browser profile you used to edit. For the offline owner editor, open the original HTML file and use Export JSON there.'
+}
+scan()
+</script></html>
