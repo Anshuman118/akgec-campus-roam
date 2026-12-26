@@ -6,7 +6,9 @@ init().catch(e=>{console.error(e);$('error').style.display='grid'});
 async function init(){
 const V=[],C=[], faces=[], colliders=[], land=[], labels=[], roads=[], greenery=[], photoFaces=[], photoCache=new Map();
 // Retain the existing saved layout and coordinates. New plots form a perimeter around A–P.
-const STORE='akgec-campus-layout-grid4-v1';
+const legacyMode=new URLSearchParams(location.search).get('layout')==='legacy';
+const STORE=legacyMode?'akgec-campus-layout-grid4-v1':'akgec-campus-map-v1';
+const DB_SLOT=legacyMode?'active-grid4':'active-map-v1';
 const GRID=[['Q','R','S','T','U','V'],['W','A','B','C','D','X'],['Y','E','F','G','H','Z'],['AA','I','J','K','L','AB'],['AC','M','N','O','P','AD'],['AE','AF','AG','AH','AI','AJ']];
 const GRID_LINES=[-180,-120,-60,0,60,120,180], GRID_HALF=180, GRID_CELL=60;
 const plotCenters=GRID.flatMap((row,r)=>row.map((name,c)=>({name,x:-150+c*60,z:-150+r*60})));
@@ -27,10 +29,11 @@ const photoSides=['front','back','left','right','roof'];
 function cleanPhoto(p){let sideData={};for(let side of photoSides){let data=p?.faces?.[side];if(typeof data==='string'&&data.length<=500000&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(data))sideData[side]=data}return {width:limit(p?.width,4,70,24),depth:limit(p?.depth,4,55,16),height:limit(p?.height,3,45,12),faces:sideData}}
 function cleanLayout(list){if(!Array.isArray(list)||list.length>60||!list.length)return null;const seen=new Set();return list.filter(o=>o&&kinds.includes(o.kind)&&typeof o.id==='string'&&!seen.has(o.id)&&(seen.add(o.id),true)).map(o=>({id:o.id.slice(0,60), name:String(o.name||'Object').slice(0,45),kind:o.kind,x:limit(o.x,-176,176,0),z:limit(o.z,-176,176,0),rotation:limit(o.rotation,0,359,0),width:limit(o.width,45,170,100),depth:limit(o.depth,45,220,100),height:limit(o.height,55,150,100),floors:Math.round(limit(o.floors,2,8,3)),windows:['standard','fewer','more','none'].includes(o.windows)?o.windows:'standard',material:['original','brick','smooth','concrete'].includes(o.material)?o.material:'original',color:typeof o.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)?o.color:null,...(o.kind==='photo'?{photo:cleanPhoto(o.photo)}:{})}));}
 // The published default is independently editable; local saved layouts are personal.
-try {const res=await fetch('./campus-layout.json',{cache:'no-cache'});if(res.ok){const published=cleanLayout(await res.json());if(published?.length)defaultLayout=published}}catch(_){}
+try {const res=await fetch(legacyMode?'./campus-layout.json':'./campus-map-layout.json',{cache:'no-cache'});if(res.ok){const published=cleanLayout(await res.json());if(published?.length)defaultLayout=published}}catch(_){}
+if(!legacyMode&&defaultLayout[0]?.x===0&&defaultLayout[0]?.z===90)defaultLayout=[{"id":"gate","name":"Main Entrance","kind":"gate","x":-110.3,"z":-113.8,"floors":2,"rotation":147,"width":45,"depth":48,"height":85,"windows":"standard","material":"original","color":null},{"id":"b1","name":"Connected Academic Block","kind":"tall","x":103.6,"z":-86.1,"floors":6,"rotation":24,"width":52,"depth":70,"height":150,"windows":"standard","material":"brick","color":"#965743"},{"id":"admin","name":"Administration Block","kind":"admin","x":-69.5,"z":-83.5,"floors":3,"rotation":325,"width":57,"depth":52,"height":100,"windows":"standard","material":"original","color":null},{"id":"b2","name":"Circular Pillars Block","kind":"two","x":129.9,"z":-6.5,"floors":4,"rotation":25,"width":65,"depth":55,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden","name":"F Garden","kind":"garden","x":-39,"z":-104,"floors":2,"rotation":12,"width":45,"depth":45,"height":100,"windows":"standard","material":"original","color":null},{"id":"obj-my3nhwpl-m06g","name":"CSIT","kind":"generic","x":44.3,"z":-5.2,"rotation":340,"width":50,"depth":45,"height":150,"floors":6,"windows":"standard","material":"brick","color":null},{"id":"obj-my3nno4p-4rsf","name":"CSIT","kind":"generic","x":49.9,"z":8.5,"rotation":94,"width":48,"depth":45,"height":150,"floors":6,"windows":"fewer","material":"brick","color":null},{"id":"obj-my3nvpuq-tl39","name":"CSIT","kind":"generic","x":60.8,"z":10,"rotation":0,"width":51,"depth":45,"height":150,"floors":6,"windows":"standard","material":"brick","color":null},{"id":"obj-my3nxpyk-mdq9","name":"CSIT","kind":"generic","x":71.5,"z":0.7,"rotation":100,"width":48,"depth":45,"height":150,"floors":6,"windows":"standard","material":"brick","color":null},{"id":"obj-my3o0z3p-xvw8","name":"CSIT","kind":"generic","x":75.2,"z":-11.8,"rotation":8,"width":55,"depth":50,"height":150,"floors":6,"windows":"standard","material":"brick","color":null},{"id":"obj-my3o25bl-b0fj","name":"CSIT","kind":"generic","x":67.1,"z":-17.4,"rotation":0,"width":45,"depth":45,"height":150,"floors":6,"windows":"standard","material":"brick","color":null}];
 let layout=copy(defaultLayout),activeSpec=null,windowIndex=0,sceneVersion=0;
 try{const raw=localStorage.getItem(STORE);if(raw){const saved=cleanLayout(JSON.parse(raw));if(saved)layout=saved}}catch(_){}
-function layoutDB(mode,value){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('Storage not available'));return}let req=indexedDB.open('akgec-campus-builder-v3',1);req.onupgradeneeded=()=>{let db=req.result;if(!db.objectStoreNames.contains('layouts'))db.createObjectStore('layouts')};req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Storage blocked'));req.onsuccess=()=>{let db=req.result;try{let tx=db.transaction('layouts',mode),st=tx.objectStore('layouts'),q=mode==='readwrite'?st.put(value,'active-grid4'):st.get('active-grid4'),result;q.onsuccess=()=>result=q.result;tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error||Error('Aborted'))}}catch(e){db.close();reject(e)}}})}
+function layoutDB(mode,value){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('Storage not available'));return}let req=indexedDB.open('akgec-campus-builder-v3',1);req.onupgradeneeded=()=>{let db=req.result;if(!db.objectStoreNames.contains('layouts'))db.createObjectStore('layouts')};req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Storage blocked'));req.onsuccess=()=>{let db=req.result;try{let tx=db.transaction('layouts',mode),st=tx.objectStore('layouts'),q=mode==='readwrite'?st.put(value,DB_SLOT):st.get(DB_SLOT),result;q.onsuccess=()=>result=q.result;tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error||Error('Aborted'))}}catch(e){db.close();reject(e)}}})}
 try{const stored=await layoutDB('readonly');if(stored){const valid=cleanLayout(JSON.parse(stored));if(valid)layout=valid}}catch(_){}
 function transformPoint(p){if(!activeSpec)return p;const o=activeSpec,a=o.rotation*Math.PI/180,x=p[0]*o.width/100,z=p[2]*o.depth/100;return [o.x+x*Math.cos(a)-z*Math.sin(a),p[1]*o.height/100,o.z+x*Math.sin(a)+z*Math.cos(a)]}
 function gridAt(x,z){return GRID[Math.max(0,Math.min(5,Math.floor((z+180)/60)))][Math.max(0,Math.min(5,Math.floor((x+180)/60)))]}
@@ -382,11 +385,68 @@ function emitObject(o){
  for(let j=gs;j<greenery.length;j++){let q=greenery[j],p=transformPoint([q[0],0,q[1]]);q[0]=p[0];q[1]=p[2];q[2]*=o.width/100}
  activeSpec=null;
 }
+
+// Campus road alignment manually traced from the user's cropped map, north-up.
+// Approximate world scale until a measured distance is supplied. Coordinates are
+// source-image pixels; the north Sanchi Street segment is deliberately omitted.
+const mapToWorld=([x,z])=>[(x-975)*.218,(z-745)*.218];
+const campusRoutes=[
+ {name:'Entrance driveway',width:7.0,main:true,points:[[419,151],[469,223],[531,318],[662,519],[680,534],[722,558],[805,591],[895,609],[948,627]]},
+ {name:'North academic loop',width:4.2,points:[[531,318],[575,285],[586,290],[598,289],[616,274],[621,257],[634,244],[652,245],[667,248],[690,268],[718,301],[742,341],[756,363],[768,369],[781,362],[808,368],[829,355],[847,347],[857,361],[866,392],[876,408],[896,431],[921,454],[945,468],[969,472],[990,470],[1010,463],[1035,465],[1054,480],[1083,493]]},
+ {name:'Academic crosswalk',width:3.8,points:[[876,408],[858,440],[840,482],[812,588]]},
+ {name:'Upper connecting walk',width:3.8,points:[[840,482],[864,484],[909,495],[943,490],[967,481],[990,469]]},
+ {name:'Roundabout northeast',width:6,points:[[1000,620],[1026,596],[1049,575],[1066,546],[1083,493]]},
+ {name:'East academic road',width:6.5,points:[[1083,493],[1157,534],[1236,578],[1309,627],[1387,675],[1445,720],[1518,791],[1580,850],[1662,923],[1730,986],[1765,1023]]},
+ {name:'CSIT access',width:4.5,points:[[1236,578],[1246,588],[1242,617],[1234,658],[1227,681],[1213,680],[1156,671]]},
+ {name:'CSIT east access',width:4.5,points:[[1387,675],[1380,710],[1367,755],[1356,803],[1344,885]]},
+ {name:'South main driveway',width:6.5,points:[[963,666],[941,711],[918,761],[899,811],[885,850],[885,868],[896,888],[930,914],[939,925],[938,952],[916,992],[880,1061],[856,1103],[795,1215]]},
+ {name:'South academic link',width:5.8,points:[[899,811],[949,835],[1006,861],[1066,896],[1142,930]]},
+ {name:'Southwest access',width:5.0,points:[[856,1103],[835,1106],[765,1103],[708,1074],[690,1070]]},
+ {name:'CSIT west drive',width:6.0,points:[[1001,667],[1047,674],[1075,687],[1095,704],[1111,731],[1124,775],[1132,811],[1143,852],[1159,880],[1182,904],[1206,932],[1248,960],[1271,983],[1288,1017],[1297,1059],[1307,1068],[1340,1069],[1410,1078],[1474,1100],[1544,1113],[1619,1124],[1670,1117],[1722,1098],[1765,1068]]},
+ {name:'West CSIT path',width:4.3,points:[[1159,880],[1194,867]]},
+ {name:'South building access',width:5.0,points:[[1206,932],[1179,957],[1150,980],[1130,1018],[1141,1082]]},
+ {name:'Sports centre road',width:6.0,points:[[1580,850],[1568,884],[1550,935],[1530,965]]},
+ {name:'East connector',width:5.6,points:[[1580,850],[1625,828],[1655,804],[1687,763],[1710,731],[1732,716],[1750,712],[1764,714]]},
+ {name:'South east access',width:5.2,points:[[1619,1124],[1608,1150],[1608,1180],[1614,1212],[1650,1175],[1690,1130],[1722,1098]]},
+ {name:'South exit',width:5.5,points:[[1614,1212],[1577,1253],[1548,1283]]}
+];
+function roadDisc(x,z,r,col,y){for(let i=0;i<20;i++){let a=i*Math.PI/10,b=(i+1)*Math.PI/10;tri([x,y,z],[x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)],tone(col))}}
+function roadStrip(a,b,w,col,y,record=false,type='road'){
+ let [x,z]=a,[ex,ez]=b,dx=ex-x,dz=ez-z,len=Math.hypot(dx,dz);if(len<.001)return;
+ let nx=-dz/len*w/2,nz=dx/len*w/2;
+ quad([x+nx,y,z+nz],[ex+nx,y,ez+nz],[ex-nx,y,ez-nz],[x-nx,y,z-nz],tone(col));
+ if(record)roads.push({x:(x+ex)/2,z:(z+ez)/2,w:len+.55,d:w,angle:Math.atan2(dz,dx),type});
+}
+function traceRoute(route,layer){
+ const pts=route.points.map(mapToWorld),w=route.width+(layer==='edge'?1.25:0),y=layer==='edge'?.029:.051,col=layer==='edge'?'bab6a2':'727a79';
+ for(let i=1;i<pts.length;i++)roadStrip(pts[i-1],pts[i],w,col,y,layer==='surface');
+ for(let p of pts)roadDisc(p[0],p[1],w/2,col,y);
+}
+function traceRoundabout(){
+ const points=Array.from({length:33},(_,i)=>[976+29*Math.cos(i*Math.PI/16),640+29*Math.sin(i*Math.PI/16)]);
+ return {name:'Main roundabout',width:5.6,points};
+}
+function mappedRoads(){
+ const all=[...campusRoutes,traceRoundabout()];
+ for(let layer of ['edge','surface'])for(let r of all)traceRoute(r,layer);
+ // Broken centreline only on the wide entrance driveway.
+ let pts=campusRoutes[0].points.map(mapToWorld);for(let i=1;i<pts.length;i++){let a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);for(let j=3;j<len-3;j+=8){let k=Math.min(j+3,len-1);roadStrip([a[0]+dx*j/len,a[1]+dz*j/len],[a[0]+dx*k/len,a[1]+dz*k/len],.12,'eee8c5',.069)}}
+}
+function mappedPlanting(){
+ for(let r of campusRoutes.filter(r=>r.main||r.name==='South main driveway'||r.name==='East academic road')){
+  let pts=r.points.map(mapToWorld);
+  for(let i=1;i<pts.length;i++){let [x,z]=pts[i-1],dx=pts[i][0]-x,dz=pts[i][1]-z,len=Math.hypot(dx,dz);for(let d=8;d<len-5;d+=12){for(let side of [-1,1]){let qx=x+dx*d/len-dz/len*(r.width/2+3)*side,qz=z+dz*d/len+dx/len*(r.width/2+3)*side;
+    if(qx<-175||qx>175||qz<-175||qz>175||roads.some(o=>inside(o,qx,qz,1.5))||land.some(o=>inside(o,qx,qz,2))||greenery.some(p=>Math.hypot(p[0]-qx,p[1]-qz)<6))continue;
+    tree(qx,qz,.86+rnd()*.3);}}}
+ }
+}
+
 function generateScene(){
  V.length=C.length=faces.length=colliders.length=land.length=labels.length=roads.length=greenery.length=photoFaces.length=0;seed=573;
  flat(0,0,900,900,'87a163',-.05);
  flat(0,0,360,360,'89a35e',-.035);
  for(let i=0;i<700;i++){let x=-179+rnd()*358,z=-179+rnd()*358;flat(x,z,1+rnd()*3,.6+rnd()*2,i%2?'87a15f':'8ea664',-.02)}
+ if(legacyMode){
  // Two-way divided carriageway on the central grid boundary, from the main entrance.
  const roadZ=62,roadD=266,roadW=11;
  box(0,0,roadZ,roadW,.075,roadD,'646a69');roads.push({x:0,z:roadZ,w:roadW,d:roadD,type:'road'});
@@ -400,7 +460,9 @@ function generateScene(){
  sidewalk(-18.5,-30,23,2.3);sidewalk(18.5,-13,24,3.0);
  sidewalk(-18.5,57,23,3.0);sidewalk(-30,53.5,3.0,10);
  sidewalk(0,-72,12,5.0);
+ }else mappedRoads();
  for(let spec of layout)emitObject(spec);
+ if(legacyMode){
  // Planting along both sidewalks. Skip every occupied footprint.
  for(let side of [-1,1])for(let z=-65;z<=189;z+=12.2){
    let x=side*9.0;
@@ -408,6 +470,7 @@ function generateScene(){
    if([-13,57,78].some(v=>Math.abs(v-z)<4))continue;
    tree(x,z,.90+rnd()*.30,0);if(Math.round((z+65)/12.2)%2===0)lamp(side*7.9,z+3.1);
  }
+ }else mappedPlanting();
  // Border planting outside the grounds, not additional campus buildings.
 
  land.sort((a,b)=>a.desc==='gate'?-1:b.desc==='gate'?1:0);
@@ -437,8 +500,8 @@ function drawPhotoGL(m,eye,fog,tint,dark){if(!photoFaces.length)return;readyPhot
  for(let f of photoFaces){let a=f.asset;if(!a.ready||!frontFacing(f.points,f.normal,eye))continue;if(!a.texture){a.texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,a.texture);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,a.img)}else gl.bindTexture(gl.TEXTURE_2D,a.texture);let coords=[[0,0],[1,0],[1,1],[0,1]],arr=[];for(let j of [0,1,2,0,2,3])arr.push(...f.points[j],...coords[j]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STREAM_DRAW);gl.drawArrays(gl.TRIANGLES,0,6)}
  gl.disable(gl.POLYGON_OFFSET_FILL);
 }
-const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));let pos={x:0,z:125},yaw=0,pitch=0,jumpY=0,jumpV=0,overview=true,playing=false,night=false,mapAngle=.22,overviewZoom=.87,keys={},drag=false,prevX=0,prevY=0,frameTime=0,lastMap=0,lastLoc='',toastTimer,visited=new Set();
-const eyeHeight=1.92;let camera=[0,eyeHeight,125];
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));let entrance=land.find(o=>o.desc==='gate'),pos={x:entrance?.tx??0,z:entrance?.tz??125},yaw=entrance?.yaw??0,pitch=0,jumpY=0,jumpV=0,overview=true,playing=false,night=false,mapAngle=.22,overviewZoom=.87,keys={},drag=false,prevX=0,prevY=0,frameTime=0,lastMap=0,lastLoc='',toastTimer,visited=new Set();
+const eyeHeight=1.92;let camera=[pos.x,eyeHeight,pos.z];
 function perspective(fov,aspect,n,f){let q=1/Math.tan(fov/2);return new Float32Array([q/aspect,0,0,0,0,q,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0])}
 function view(eye,y,p){let cy=Math.cos(y),sy=Math.sin(y),cp=Math.cos(p),sp=Math.sin(p),r=[cy,0,sy],u=[-sy*sp,cp,cy*sp],b=[-sy*cp,-sp,cy*cp],dot=a=>a[0]*eye[0]+a[1]*eye[1]+a[2]*eye[2];return new Float32Array([r[0],u[0],b[0],0,r[1],u[1],b[1],0,r[2],u[2],b[2],0,-dot(r),-dot(u),-dot(b),1])}
 function mul(a,b){let o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++)o[i*4+j]+=a[k*4+j]*b[i*4+k];return o}
@@ -456,6 +519,9 @@ function updateDirectory(){let el=$('destinations');el.replaceChildren();for(let
 updateDirectory();$('overview').classList.add('active');
 function refreshLabels(){$('labels').replaceChildren();for(let l of labels){let e=document.createElement('div');e.className='worldlabel';e.textContent=l.text;l.el=e;if(l.id)e.addEventListener('click',()=>{if(editing)selectObject(l.id)});$('labels').append(e)}}
 refreshLabels()
+const welcomeInfo=$('welcome').querySelector('.eyebrow');welcomeInfo.textContent=legacyMode?'Original grid layout · Ghaziabad':'Map-based layout · Ghaziabad';
+const layoutLink=document.createElement('a');layoutLink.href=legacyMode?'?layout=map':'?layout=legacy';layoutLink.textContent=legacyMode?'Switch to map-based campus':'Open original campus layout';layoutLink.style.cssText='display:block;color:#c7f48b;margin-top:10px;font-size:12px;text-decoration:underline;';$('welcome').append(layoutLink);
+if(!legacyMode)$('welcome').querySelector('p').textContent='Explore the traced campus roads. Building positions are provisional until confirmed; use Edit campus to adjust them.';
 const minimap=$('minimap'),ctx=minimap.getContext('2d'),mapW=250,mapH=240,mapL=-186,mapT=-186,scaleX=mapW/372,scaleZ=mapH/390;
 const mx=x=>(x-mapL)*scaleX,mz=z=>(z-mapT)*scaleZ;
 function mapRect(x,z,w,d,a=0){ctx.save();ctx.translate(mx(x),mz(z));ctx.scale(scaleX,scaleZ);ctx.rotate(a);ctx.fillRect(-w/2,-d/2,w,d);ctx.restore()}
@@ -474,7 +540,7 @@ function drawMap(){
  ctx.save();ctx.translate(mx(pos.x),mz(pos.z));ctx.rotate(yaw);ctx.shadowColor='#c7f48b';ctx.shadowBlur=7;ctx.fillStyle='#dbffa3';ctx.strokeStyle='#203627';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(-5,5);ctx.lineTo(0,3);ctx.lineTo(5,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
 minimap.addEventListener('click',e=>{let r=minimap.getBoundingClientRect(),x=mapL+((e.clientX-r.left)/r.width*mapW)/scaleX,z=mapT+((e.clientY-r.top)/r.height*mapH)/scaleZ;let l=land.find(o=>inside(o,x,z,1));if(l){go(l);return}if(editing)return;x=clamp(x,-178,178);z=clamp(z,-178,194);if(blocked(x,z)){toast('Choose an open area');return}enter();overview=false;$('overview').classList.remove('active');pos.x=x;pos.z=z;jumpY=jumpV=0;toast('Plot '+gridAt(x,z));drawMap();canvas.focus()});
-$('start').onclick=()=>{enter();overview=false;$('overview').classList.remove('active');canvas.focus()};$('overview').onclick=()=>{if(editing){mapAngle+=Math.PI/4;return}enter();overview=!overview;$('overview').classList.toggle('active',overview);$('mode').textContent=overview?'BIRD’S-EYE VIEW':'FREE ROAM';if(document.pointerLockElement)document.exitPointerLock();toast(overview?'Drag to rotate the campus':'Back to free roam')};
+$('start').onclick=()=>{const gate=land.find(o=>o.desc==='gate');if(gate)go(gate);else{enter();overview=false;$('overview').classList.remove('active');canvas.focus()}};$('overview').onclick=()=>{if(editing){mapAngle+=Math.PI/4;return}enter();overview=!overview;$('overview').classList.toggle('active',overview);$('mode').textContent=overview?'BIRD’S-EYE VIEW':'FREE ROAM';if(document.pointerLockElement)document.exitPointerLock();toast(overview?'Drag to rotate the campus':'Back to free roam')};
 $('light').onclick=()=>{night=!night;$('light').textContent=night?'☾ Dusk':'☀ Day';$('light').classList.toggle('active',night)};
 $('help').onclick=()=>{$('keys').classList.toggle('show');$('help').classList.toggle('active')};
 $('home').onclick=()=>go(land.find(x=>x.desc==='gate'));
@@ -581,8 +647,8 @@ function addObject(kind){if(layout.length>=60){stateStatus('Up to 60 objects are
 $('addBuilding').onclick=()=>addObject('generic');$('addTree').onclick=()=>addObject('tree');$('addRoad').onclick=()=>addObject('road');
 $('deleteObject').onclick=()=>{if(layout.length<2)return;let idx=layout.findIndex(a=>a.id===selectedId);if(idx<0)return;remember();layout.splice(idx,1);selectedId=layout[Math.min(idx,layout.length-1)]?.id;commit()};
 $('undoEdit').onclick=()=>{if(!history.length)return;layout=history.pop();if(!getSelected())selectedId=layout[0]?.id;commit();stateStatus('Last change undone.')};
-$('resetLayout').onclick=()=>{if(!confirm('Restore the original buildings in the expanded campus? You can undo this before leaving the editor.'))return;remember();layout=copy(defaultLayout);selectedId=layout[0].id;commit();stateStatus('Original layout restored. Save to keep it.')};
-$('exportLayout').onclick=()=>{let blob=new Blob([JSON.stringify(layout,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='akgec-campus-layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stateStatus('Layout exported as JSON.')};
+$('resetLayout').onclick=()=>{if(!confirm('Restore the published layout for this version? You can undo this before leaving the editor.'))return;remember();layout=copy(defaultLayout);selectedId=layout[0].id;commit();stateStatus('Published layout restored. Save to keep it.')};
+$('exportLayout').onclick=()=>{let blob=new Blob([JSON.stringify(layout,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=legacyMode?'akgec-campus-layout.json':'campus-map-layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stateStatus('Layout exported as JSON.')};
 $('importLayout').onclick=()=>$('layoutFile').click();
 $('layoutFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>25000000)throw Error('Too large');let next=cleanLayout(JSON.parse(await f.text()));if(!next||!next.length)throw Error('Invalid layout');remember();layout=next;selectedId=layout[0].id;commit();stateStatus('Layout imported. Save to keep it.')}catch(_){stateStatus('Could not import: choose a valid campus layout JSON.')}e.target.value=''};
 $('saveLayout').onclick=async()=>{let b=$('saveLayout'),text=JSON.stringify(layout);b.disabled=true;b.textContent='Saving…';try{try{await layoutDB('readwrite',text)}catch(_){localStorage.setItem(STORE,text)}savedJSON=text;stateStatus('✓ Saved in this browser.');toast('Campus layout saved')}catch(e){stateStatus('Could not save: browser storage is full or unavailable. Export JSON to keep a copy.')}finally{b.disabled=false;b.textContent='Save layout'}};
