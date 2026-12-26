@@ -751,9 +751,9 @@ $('editWindows').onchange=e=>editProperty('windows',e.target.value);$('editMater
 function addObject(kind){if(layout.length>=60){stateStatus('Up to 60 objects are supported. Delete one to add another.');return}remember();let n=layout.filter(o=>o.kind===kind).length+1,name=kind==='wall'?'Brick Wall '+n:kind==='generic'?'New Building '+n:kind==='tree'?'Tree '+n:'Road '+n;
  let pt=availablePlot();
  let o={id:'obj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),name,kind,x:pt[0],z:pt[1],rotation:0,width:100,depth:100,height:100,floors:3,windows:'standard',material:'original',color:null};if(kind==='wall')Object.assign(o,{width:20,height:2.4,depth:.4,color:'#965743',material:'brick'});layout.push(o);selectedId=o.id;commit();stateStatus(name+' added. Drag it to position.')}
-const wallButton=document.createElement('button');wallButton.id='addWall';wallButton.textContent='+ Brick wall';
-wallButton.onclick=()=>addObject('wall');
-const actions=$('addRoad').parentElement;actions.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';actions.append(wallButton);
+const wallButton=$('addWall')||document.createElement('button');wallButton.id='addWall';wallButton.textContent='+ Brick wall';
+wallButton.onclick=()=>{addObject('wall');$('editorMap').parentElement.scrollTop=0};
+if(!wallButton.parentElement){$('closeEditor').before(wallButton);wallButton.style.cssText='background:#c7f48b;color:#173125;font-size:13px;font-weight:700;padding:0 10px'}
 $('addBuilding').onclick=()=>addObject('generic');$('addTree').onclick=()=>addObject('tree');$('addRoad').onclick=()=>addObject('road');
 $('deleteObject').onclick=()=>{if(layout.length<2)return;let idx=layout.findIndex(a=>a.id===selectedId);if(idx<0)return;remember();layout.splice(idx,1);selectedId=layout[Math.min(idx,layout.length-1)]?.id;commit()};
 $('undoEdit').onclick=()=>{if(!history.length)return;layout=history.pop();if(!getSelected())selectedId=layout[0]?.id;commit();stateStatus('Last change undone.')};
