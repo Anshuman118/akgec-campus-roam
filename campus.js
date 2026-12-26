@@ -10,6 +10,7 @@ const legacyMode=new URLSearchParams(location.search).get('layout')==='legacy';
 const STORE=legacyMode?'akgec-campus-layout-grid4-v1':'akgec-campus-marked-v2';
 const DB_SLOT=legacyMode?'active-grid4':'active-marked-v2';
 const GRID=[['Q','R','S','T','U','V'],['W','A','B','C','D','X'],['Y','E','F','G','H','Z'],['AA','I','J','K','L','AB'],['AC','M','N','O','P','AD'],['AE','AF','AG','AH','AI','AJ']];
+const west=legacyMode?-176:-246, left=west-10, span=186-left;
 const GRID_LINES=[-180,-120,-60,0,60,120,180], GRID_HALF=180, GRID_CELL=60;
 const plotCenters=GRID.flatMap((row,r)=>row.map((name,c)=>({name,x:-150+c*60,z:-150+r*60})));
 function availablePlot(){let ordered=[...plotCenters.filter(p=>p.name.length>1||p.name.charCodeAt(0)>80),...plotCenters.filter(p=>p.name.length===1&&p.name.charCodeAt(0)<=80)];let found=ordered.find(p=>layout.every(o=>!inside(selectedShape(o),p.x,p.z,15))&&Math.abs(p.x)>8);return found?[found.x,found.z]:[150,150]}
@@ -25,24 +26,33 @@ let defaultLayout=[
 const copy=o=>JSON.parse(JSON.stringify(o));
 const limit=(n,a,b,def)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):def;
 const gardenSize={'garden-west':[20,24],'garden-east':[25,20],'garden-csit':[60,54]};
-const kinds=['arc','guard','library','csit','one','two','three','four','generic','photo','tree','road','gate','tall','admin','garden'];const isBuilding=o=>!!o&&!['tree','road','gate','garden'].includes(o.kind);
+const kinds=['parking','canteen','mechanical','hostel','arc','guard','library','csit','one','two','three','four','generic','photo','tree','road','gate','tall','admin','garden'];const isBuilding=o=>!!o&&!['tree','road','gate','garden','parking'].includes(o.kind);
 const photoSides=['front','back','left','right','roof'];
 function cleanPhoto(p){let sideData={};for(let side of photoSides){let data=p?.faces?.[side];if(typeof data==='string'&&data.length<=500000&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(data))sideData[side]=data}return {width:limit(p?.width,4,70,24),depth:limit(p?.depth,4,55,16),height:limit(p?.height,3,45,12),faces:sideData}}
-function cleanLayout(list){if(!Array.isArray(list)||list.length>60||!list.length)return null;const seen=new Set();return list.filter(o=>o&&kinds.includes(o.kind)&&typeof o.id==='string'&&!seen.has(o.id)&&(seen.add(o.id),true)).map(o=>({id:o.id.slice(0,60), name:String(o.name||'Object').slice(0,45),kind:o.kind,x:limit(o.x,-176,176,0),z:limit(o.z,-176,176,0),rotation:limit(o.rotation,0,359,0),width:limit(o.width,45,170,100),depth:limit(o.depth,45,220,100),height:limit(o.height,55,150,100),floors:Math.round(limit(o.floors,o.kind==='guard'?1:2,8,3)),windows:['standard','fewer','more','none'].includes(o.windows)?o.windows:'standard',material:['original','brick','smooth','concrete'].includes(o.material)?o.material:'original',color:typeof o.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)?o.color:null,...(o.kind==='photo'?{photo:cleanPhoto(o.photo)}:{})}));}
+function cleanLayout(list){if(!Array.isArray(list)||list.length>60||!list.length)return null;const seen=new Set();return list.filter(o=>o&&kinds.includes(o.kind)&&typeof o.id==='string'&&!seen.has(o.id)&&(seen.add(o.id),true)).map(o=>({id:o.id.slice(0,60), name:String(o.name||'Object').slice(0,45),kind:o.kind,x:limit(o.x,west,176,0),z:limit(o.z,west,176,0),rotation:limit(o.rotation,0,359,0),width:limit(o.width,45,170,100),depth:limit(o.depth,45,220,100),height:limit(o.height,55,150,100),floors:Math.round(limit(o.floors,['guard','canteen','parking'].includes(o.kind)?1:2,8,3)),windows:['standard','fewer','more','none'].includes(o.windows)?o.windows:'standard',material:['original','brick','smooth','concrete'].includes(o.material)?o.material:'original',color:typeof o.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)?o.color:null,...(o.kind==='photo'?{photo:cleanPhoto(o.photo)}:{})}));}
 // The published default is independently editable; local saved layouts are personal.
 try {const res=await fetch(legacyMode?'./campus-layout.json':'./campus-map-layout.json',{cache:'no-cache'});if(res.ok){const published=cleanLayout(await res.json());if(published?.length)defaultLayout=published}}catch(_){}
-if(!legacyMode&&(!defaultLayout.some(o=>o.kind==='csit')&&defaultLayout.some(o=>o.id==='obj-my3nhwpl-m06g')||defaultLayout[0]?.z===90&&defaultLayout[0]?.x===0))defaultLayout=[{"id":"gate","name":"Main Entrance","kind":"gate","x":-164.527,"z":-91.216,"rotation":145,"floors":2,"width":48,"depth":58,"height":100,"windows":"standard","material":"original","color":null},{"id":"guard","name":"Guard Room","kind":"guard","x":-139.865,"z":-85.473,"rotation":66,"floors":1,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"admin","name":"Administration Block","kind":"admin","x":-90.541,"z":-43.919,"rotation":145,"floors":3,"width":82,"depth":140,"height":100,"windows":"standard","material":"original","color":null},{"id":"library","name":"Central Library","kind":"library","x":-62.838,"z":0,"rotation":53,"floors":4,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"lecture","name":"Lecture Theatres","kind":"arc","x":8.108,"z":21.284,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden-west","name":"Library Garden","kind":"garden","x":-33.784,"z":-13.851,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden-east","name":"Triangle Garden","kind":"garden","x":-8.446,"z":-2.703,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden-csit","name":"CS-IT Garden","kind":"garden","x":80.068,"z":44.257,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"csit","name":"CS-IT Block","kind":"csit","x":125,"z":94.595,"rotation":9,"floors":6,"width":100,"depth":100,"height":150,"windows":"standard","material":"brick","color":null}];
+if(!legacyMode&&defaultLayout[0]?.x===0&&defaultLayout[0]?.z===90)defaultLayout=[{"id":"gate","name":"Main Entrance","kind":"gate","x":-164.527,"z":-91.216,"rotation":145,"floors":2,"width":48,"depth":58,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"guard","name":"Guard Room","kind":"guard","x":-139.865,"z":-85.473,"rotation":66,"floors":1,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"admin","name":"Administration Block","kind":"admin","x":-90.541,"z":-43.919,"rotation":145,"floors":3,"width":82,"depth":140,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"library","name":"Central Library","kind":"library","x":-62.838,"z":0,"rotation":53,"floors":4,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"lecture","name":"Lecture Theatres","kind":"arc","x":8.108,"z":21.284,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"garden-west","name":"Library Garden","kind":"garden","x":-33.784,"z":-13.851,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden-east","name":"Triangle Garden","kind":"garden","x":-8.446,"z":-2.703,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden-csit","name":"CS-IT Garden","kind":"garden","x":80.068,"z":44.257,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"csit","name":"CS-IT Block","kind":"csit","x":125,"z":94.595,"rotation":9,"floors":6,"width":100,"depth":100,"height":150,"windows":"standard","material":"brick","color":"#965743"},{"id":"parking","kind":"parking","name":"Main Gate Parking","x":-178.041,"z":-91.89,"rotation":324,"floors":1,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":null},{"id":"canteen","kind":"canteen","name":"Canteen","x":-48.649,"z":-62.162,"rotation":282,"floors":1,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":"#965743"},{"id":"mechanical","kind":"mechanical","name":"Mechanical Block","x":6.419,"z":-24.324,"rotation":41,"floors":3,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":"#965743"},{"id":"hostel","kind":"hostel","name":"Girls’ Hostel","x":103.041,"z":-35.473,"rotation":118,"floors":4,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":"#965743"}];
 let layout=copy(defaultLayout),activeSpec=null,windowIndex=0,sceneVersion=0;
 try{const raw=localStorage.getItem(STORE);if(raw){const saved=cleanLayout(JSON.parse(raw));if(saved)layout=saved}}catch(_){}
 function layoutDB(mode,value){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('Storage not available'));return}let req=indexedDB.open('akgec-campus-builder-v3',1);req.onupgradeneeded=()=>{let db=req.result;if(!db.objectStoreNames.contains('layouts'))db.createObjectStore('layouts')};req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Storage blocked'));req.onsuccess=()=>{let db=req.result;try{let tx=db.transaction('layouts',mode),st=tx.objectStore('layouts'),q=mode==='readwrite'?st.put(value,DB_SLOT):st.get(DB_SLOT),result;q.onsuccess=()=>result=q.result;tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error||Error('Aborted'))}}catch(e){db.close();reject(e)}}})}
 try{const stored=await layoutDB('readonly');if(stored){const valid=cleanLayout(JSON.parse(stored));if(valid)layout=valid}}catch(_){}
+// Add the new landmarks to pre-expansion local saves once. Preserve personal edits.
+if(!legacyMode){
+ const stamp=layout.some(o=>o.id==='mechanical'||o.id==='canteen');
+ if(!stamp&&layout.some(o=>o.id==='lecture')&&!localStorageSafe()){
+  for(const item of defaultLayout)if(['parking','canteen','hostel','mechanical'].includes(item.kind)&&!layout.some(o=>o.id===item.id))layout.push(copy(item));
+  for(const item of layout)if(!item.color&&(isBuilding(item)||item.kind==='gate'))item.color='#965743';
+ }
+}
+function localStorageSafe(){try{return localStorage.getItem(STORE+'-expanded')==='1'}catch{return false}}
 function transformPoint(p){if(!activeSpec)return p;const o=activeSpec,a=o.rotation*Math.PI/180,x=p[0]*o.width/100,z=p[2]*o.depth/100;return [o.x+x*Math.cos(a)-z*Math.sin(a),p[1]*o.height/100,o.z+x*Math.sin(a)+z*Math.cos(a)]}
 function gridAt(x,z){return GRID[Math.max(0,Math.min(5,Math.floor((z+180)/60)))][Math.max(0,Math.min(5,Math.floor((x+180)/60)))]}
 function gridSpan(x,z,w,d){let a=gridAt(x-w*.35,z-d*.25),b=gridAt(x+w*.35,z+d*.25);return a===b?a:a+'–'+b}
 
 const rgb=h=>{h=h.replace('#','');return [parseInt(h.slice(0,2),16)/255,parseInt(h.slice(2,4),16)/255,parseInt(h.slice(4,6),16)/255]};
 const brickKeys=new Set(['a76550','8f5140','a46653','965e4d','9a5d4b','94533f','9b6651','9c604a','955a48','aa6c55','a7624a','ad6e5d','bf925e','b87964','9f6758','b98454','8e5b4d','a65f4c','bf8164','cfba98','963f32','ae6553','b07b65','a87661']);
-const tone=(hex,k=1)=>{let original=rgb(hex),o=activeSpec;if(o&&brickKeys.has(hex)&&isBuilding(o)){let override=o.color||(o.material==='concrete'?'#9ba6a8':o.material==='smooth'?'#d1c8b6':o.material==='brick'?'#965743':null);if(override){let mul=hex==='8f5140'||hex==='8e5b4d'?.80:hex==='b07b65'||hex==='a87661'?1.13:1;original=rgb(override).map(v=>Math.min(1,v*mul));}}return original.map(v=>Math.min(1,v*k))};
+const tone=(hex,k=1)=>{let original=rgb(hex),o=activeSpec;if(o&&(brickKeys.has(hex)||['8c8e86','a9a99e','935643'].includes(hex))&&(isBuilding(o)||o.kind==='gate')){let override=o.color||(o.material==='concrete'?'#9ba6a8':o.material==='smooth'?'#d1c8b6':o.material==='brick'?'#965743':null);if(override){let mul=hex==='8f5140'||hex==='8e5b4d'?.80:hex==='b07b65'||hex==='a87661'?1.13:1;original=rgb(override).map(v=>Math.min(1,v*mul));}}return original.map(v=>Math.min(1,v*k))};
 let seed=573;function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
 function face(vertices,col){if(activeSpec)vertices=vertices.map(transformPoint);const center=vertices.reduce((r,p)=>[r[0]+p[0]/vertices.length,r[1]+p[1]/vertices.length,r[2]+p[2]/vertices.length],[0,0,0]);let y=vertices[0][1];let flat=vertices.every(p=>Math.abs(p[1]-y)<.001);faces.push({vertices,center,col,ground:flat&&y<.085,y})}
 function tri(a,b,c,col){if(soft){face([a,b,c],col);return}V.push(...transformPoint(a),...transformPoint(b),...transformPoint(c));C.push(...col,...col,...col)}
@@ -409,9 +419,10 @@ function campusLibrary(o){
 }
 function theatres(o){
  // Elliptical arc opening toward both gardens. Each bay has its own collision box.
- const pt=(t,r,y)=>[(23+r)*Math.sin(t)-2,y,-9+(22+r)*Math.cos(t)],h=o.floors*3.65,N=22;
+ const mech=o.kind==='mechanical',start=mech?-.66:-1.32,sweep=mech?1.32:2.8;
+ const pt=(t,r,y)=>mech?[(39+r)*Math.sin(t),y,-36+(39+r)*Math.cos(t)]:[(23+r)*Math.sin(t)-2,y,-9+(22+r)*Math.cos(t)],h=o.floors*3.65,N=22;
  for(let j=0;j<N;j++){
- let a=-1.32+2.8*j/N,b=a+2.8/N;
+ let a=start+sweep*j/N,b=a+sweep/N;
  function band(r,s,y,c){quad(pt(a,r,y),pt(b,r,y),pt(b,s,y),pt(a,s,y),tone(c))}
  function wall(r,y,v,c){quad(pt(a,r,y),pt(b,r,y),pt(b,r,v),pt(a,r,v),tone(c,.9+.09*Math.sin(a)))}
  for(let r of [-5,5]){wall(r,0,h,'a7624a');for(let i=0;i<o.floors;i++){
@@ -419,10 +430,10 @@ function theatres(o){
  wall(r*1.025,y+3.25,y+3.6,'e2cdad');band(r,r*1.1,y+3.25,'d0bc9f')}
  let p=pt(a,r,0);cylinder(p[0],0,p[2],.19,.19,h,'dec5a2',6)}
  band(-5.5,5.5,h+.05,'ddcdb3');for(let t of [a,b])if(j===0||j===N-1)quad(pt(t,-5,0),pt(t,5,0),pt(t,5,h),pt(t,-5,h),tone('935643'));
- let p=pt((a+b)/2,0,0);colliders.push({x:p[0],z:p[2],w:3.9,d:10,angle:-(a+b)/2})
+ let p=pt((a+b)/2,0,0);colliders.push({x:p[0],z:p[2],w:mech?2.75:3.9,d:10,angle:-(a+b)/2})
  }
- box(-2,.1,7.87,4,3,.3,'263e41');box(-2,3.1,6.9,6,.3,2.8,'e3d4ba');
- let n=addLand(o.name,0,0,56,35,-2,-7,Math.PI,'lecture');n.outline=[];for(let i=0;i<=N;i++){let p=pt(-1.32+2.8*i/N,5,0);n.outline.push([p[0],p[2]])}for(let i=N;i>=0;i--){let p=pt(-1.32+2.8*i/N,-5,0);n.outline.push([p[0],p[2]])}n.top=h+1;n.pitch=.08;label(o.name,-2,4,7)
+ if(mech){box(0,.1,8.1,4,3,.3,'263e41');box(0,3.1,9,6,.3,2.8,'e3d4ba')}else{box(-2,.1,7.87,4,3,.3,'263e41');box(-2,3.1,6.9,6,.3,2.8,'e3d4ba');
+ }let n=mech?addLand(o.name,0,0,56,21,0,15,0,'mechanical'):addLand(o.name,0,0,56,35,-2,-7,Math.PI,'lecture');n.outline=[];for(let i=0;i<=N;i++){let p=pt(start+sweep*i/N,5,0);n.outline.push([p[0],p[2]])}for(let i=N;i>=0;i--){let p=pt(start+sweep*i/N,-5,0);n.outline.push([p[0],p[2]])}n.top=h+1;n.pitch=.08;label(o.name,mech?0:-2,4,mech?8.6:7)
 }
 function csitBlock(o){
  let l=land.length,b=labels.length;
@@ -433,13 +444,43 @@ function csitBlock(o){
  let n=addLand(o.name,0,0,73,47,-12,-17,Math.PI,'csit');n.outline=[[-36.5,0],[-33.5,0],[-33.5,-3.5],[-13.5,-3.5],[-13.5,-4.5],[3,-4.5],[3,-24],[27,-24],[27,-21],[35.5,-21],[35.5,11],[27,11],[27,10.5],[4.5,10.5],[4.5,22],[-36.5,22]];n.top=o.floors*3.15+1.5;n.pitch=.19;label(o.name,-12,4,-6.3)
 }
 
+
+function entranceParking(o){
+ flat(0,0,128,15,'626a6b',.034);
+ for(let side of [-1,1]){
+  flat(0,side*7.35,128,.14,'e5e0ca',.048);
+  for(let j=-21;j<=21;j++){let x=j*2.96;if(side===1&&Math.abs(x-11)<6)continue;
+   flat(x,side*5, .095,4.6,'f6f2db',.055);
+   if(j%5===0&&j<21&&Math.abs(x-11)>7){
+    let cx=x+1.48,z=side*5;
+    box(cx,.23,z,1.8,.67,3.95,['b9c8ce','34566e','97473e','d5d1c4'][Math.abs(j)%4]);
+    box(cx,.89,z,1.59,.59,2.35,'354952');box(cx,1.47,z,1.6,.09,2.2,'c4c8c4');
+    for(let k of [-1,1])for(let h of [-1,1])box(cx+k*.85,.06,z+h*1.25,.22,.49,.57,'272c2e');
+    colliders.push({x:cx,z,w:1.8,d:4})
+   }
+  }
+ }
+ for(let x of [-60,-31,35,60])lamp(x,-7);
+ let n=addLand(o.name,0,0,128,15,-20,0,Math.PI/2,'parking');n.top=2;label(o.name,0,2,0)
+}
+function markedBuilding(o){
+ const cafe=o.kind==='canteen',w=cafe?20:38,d=cafe?25:23;
+ const n=building(o.name,0,0,w,d,o.floors,'brick',0,d/2+9,0);n.top=o.floors*3.15+1.5;n.pitch=cafe?.03:.16;
+ if(cafe){
+  for(let j=-6;j<=6;j++)box(j*.65,2.88,d/2+1.5,.65,.18,3.15,j%2?'efe3c8':'397459');
+  for(let k of [-1,1]){box(k*4,0,d/2+2.8,.12,2.93,.12,'3c4f48');bench(k*6,d/2+2)}
+ }else{
+  for(let k of [-1,1]){brickMass(3.9*k,0,13,.8,3.9,.8,'965e4d');colliders.push({x:3.9*k,z:13,w:.8,d:.8})}
+  box(0,3.9,13,9,.36,1.9,'e2d4be')
+ }
+}
 function emitObject(o){
  activeSpec=o;windowIndex=0;let cs=colliders.length,ls=land.length,bs=labels.length,rs=roads.length,gs=greenery.length;
- if(o.kind==='guard'){let n=building(o.name,0,0,15,12,o.floors,'brick',0,12,0);n.top=4.7}
+ if(o.kind==='parking')entranceParking(o);else if(o.kind==='mechanical')theatres(o);else if(o.kind==='canteen'||o.kind==='hostel')markedBuilding(o);else if(o.kind==='guard'){let n=building(o.name,0,0,15,12,o.floors,'brick',0,12,0);n.top=4.7}
  else if(o.kind==='csit')csitBlock(o);else if(o.kind==='arc')theatres(o);else if(o.kind==='library')campusLibrary(o);else if(o.kind==='garden'&&gardenSize[o.id])markedGarden(o);else if(o.kind==='gate')gateReference(0,0);else if(o.kind==='tall')tallReference(0,0);else if(o.kind==='admin')administrationReference(0,0);else if(o.kind==='garden')gardenReference(0,0);else if(o.kind==='one')buildingOne(0,0);else if(o.kind==='two')buildingTwo(0,0);else if(o.kind==='three')buildingThree(0,0);else if(o.kind==='four')buildingFour(0,0);else if(o.kind==='photo')photoBuilding(o);else if(o.kind==='generic'){let n=building(o.name,0,0,23,15,o.floors,'brick',0,26,0);n.top=o.floors*3.15+1.5;n.pitch=.09}else if(o.kind==='tree')tree(0,0,1,0);else if(o.kind==='road')path(0,0,8,28,'road');
  let angle=o.rotation*Math.PI/180;
  for(let j=cs;j<colliders.length;j++){let q=colliders[j],p=transformPoint([q.x,0,q.z]);q.x=p[0];q.z=p[2];q.w*=o.width/100;q.d*=o.depth/100;q.angle=(q.angle||0)+angle}
- for(let j=ls;j<land.length;j++){let q=land[j],p=transformPoint([q.x,0,q.z]),t=transformPoint([q.tx,0,q.tz]);q.name=o.name;q.id=o.id;q.x=p[0];q.z=p[2];q.tx=limit(t[0],-175,175,0);q.tz=limit(t[2],-175,195,0);q.w*=o.width/100;q.d*=o.depth/100;q.angle=angle;q.top=(q.top||10)*o.height/100;q.grid=gridSpan(q.x,q.z,q.w,q.d);q.yaw+=angle}
+ for(let j=ls;j<land.length;j++){let q=land[j],p=transformPoint([q.x,0,q.z]),t=transformPoint([q.tx,0,q.tz]);q.name=o.name;q.id=o.id;q.x=p[0];q.z=p[2];q.tx=limit(t[0],west,175,0);q.tz=limit(t[2],-175,195,0);q.w*=o.width/100;q.d*=o.depth/100;q.angle=angle;q.top=(q.top||10)*o.height/100;q.grid=o.kind==='parking'?'West':gridSpan(q.x,q.z,q.w,q.d);q.yaw+=angle}
  for(let j=bs;j<labels.length;j++){let q=labels[j],p=transformPoint([q.x,q.y,q.z]);q.x=p[0];q.y=p[1];q.z=p[2];q.text=o.name;q.id=o.id}
  for(let j=rs;j<roads.length;j++){let q=roads[j],p=transformPoint([q.x,0,q.z]);q.x=p[0];q.z=p[2];q.w*=o.width/100;q.d*=o.depth/100;q.angle=angle}
  for(let j=gs;j<greenery.length;j++){let q=greenery[j],p=transformPoint([q[0],0,q[1]]);q[0]=p[0];q[1]=p[2];q[2]*=o.width/100}
@@ -448,7 +489,7 @@ function emitObject(o){
 
 // Purple paths on the marked map. The 50 metre scale spans 148 pixels.
 const mapToWorld=([x,z])=>[(x-757)*50/148,(z-835)*50/148];
-const campusRoutes=[{"name":"Main driveway","width":6.6,"points":[[270,565],[305,610],[337,662],[370,707],[427,789],[488,875],[495,894],[540,918],[596,941],[641,960],[722,980],[789,1011]],"main":true},{"name":"Library loop","width":4.2,"points":[[337,662],[362,646],[386,629],[403,625],[422,628],[428,622],[434,597],[446,585],[465,584],[493,596],[516,611],[532,632],[545,657],[566,683],[588,716],[597,719],[606,711],[624,711],[636,715],[647,711],[656,702],[678,694],[696,694],[704,718],[720,739],[727,762],[739,786],[758,808],[778,830],[798,854]],"main":false},{"name":"Garden lane","width":4,"points":[[727,762],[718,770],[700,812],[684,845],[663,890],[645,935],[641,960]],"main":false},{"name":"Garden link","width":3.6,"points":[[684,845],[712,845],[736,849],[763,855],[798,854]],"main":false},{"name":"Lecture bend","width":4.6,"points":[[798,854],[812,842],[839,830],[860,822],[883,821],[905,831],[942,851]],"main":false},{"name":"Lecture approach","width":5,"points":[[942,851],[919,880],[893,922],[870,955],[856,977],[854,997]],"main":false},{"name":"CS-IT loop","width":5.2,"points":[[942,851],[1006,881],[1053,910],[1110,946],[1113,958],[1102,1026],[1099,1041],[1088,1051],[1071,1051],[1021,1039],[970,1031],[918,1016],[878,1007],[854,997]],"main":false},{"name":"Roundabout","width":5.8,"points":[[789,1011],[796,998],[810,984],[824,980],[843,984],[854,997],[854,1011],[846,1027],[834,1039],[817,1042],[800,1036],[789,1025],[789,1011]],"main":false}];
+const campusRoutes=[{"name":"Main driveway","width":6.6,"points":[[270,565],[305,610],[337,662],[370,707],[427,789],[488,875],[495,894],[540,918],[596,941],[641,960],[722,980],[789,1011]],"main":true},{"name":"Library loop","width":4.2,"points":[[337,662],[362,646],[386,629],[403,625],[422,628],[428,622],[434,597],[446,585],[465,584],[493,596],[516,611],[532,632],[545,657],[566,683],[588,716],[597,719],[606,711],[624,711],[636,715],[647,711],[656,702],[678,694],[696,694],[704,718],[720,739],[727,762],[739,786],[758,808],[778,830],[798,854]],"main":false},{"name":"Garden lane","width":4,"points":[[727,762],[718,770],[700,812],[684,845],[663,890],[645,935],[641,960]],"main":false},{"name":"Garden link","width":3.6,"points":[[684,845],[712,845],[736,849],[763,855],[798,854]],"main":false},{"name":"Lecture bend","width":4.6,"points":[[798,854],[812,842],[839,830],[860,822],[883,821],[905,831],[942,851]],"main":false},{"name":"Lecture approach","width":5,"points":[[942,851],[919,880],[893,922],[870,955],[856,977],[854,997]],"main":false},{"name":"CS-IT loop","width":5.2,"points":[[942,851],[1006,881],[1053,910],[1110,946],[1113,958],[1102,1026],[1099,1041],[1088,1051],[1071,1051],[1021,1039],[970,1031],[918,1016],[878,1007],[854,997]],"main":false},{"name":"Roundabout","width":5.8,"points":[[789,1011],[796,998],[810,984],[824,980],[843,984],[854,997],[854,1011],[846,1027],[834,1039],[817,1042],[800,1036],[789,1025],[789,1011]],"main":false},{"name":"CS-IT extension","width":5.2,"points":[[1110,946],[1141,962],[1170,974],[1205,995],[1243,1018]]},{"name":"Sanchi Street","width":6,"points":[[442,400],[499,431],[591,481],[682,531],[760,582],[810,616],[824,621],[843,622],[890,645],[930,671],[975,692],[1013,712],[991,750],[969,795],[942,851]]}];
 function roadDisc(x,z,r,col,y){for(let i=0;i<20;i++){let a=i*Math.PI/10,b=(i+1)*Math.PI/10;tri([x,y,z],[x+r*Math.cos(a),y,z+r*Math.sin(a)],[x+r*Math.cos(b),y,z+r*Math.sin(b)],tone(col))}}
 function roadStrip(a,b,w,col,y,record=false,type='road'){
  let [x,z]=a,[ex,ez]=b,dx=ex-x,dz=ez-z,len=Math.hypot(dx,dz);if(len<.001)return;
@@ -543,7 +584,7 @@ function mul(a,b){let o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4
 function project(x,y,z,m){let p=[x,y,z,1],o=[0,0,0,0];for(let i=0;i<4;i++)for(let k=0;k<4;k++)o[i]+=m[k*4+i]*p[k];return o}
 function resize(){let ratio=soft?Math.min(1,680/innerHeight,1050/innerWidth):Math.min(devicePixelRatio||1,1.75),w=Math.max(1,Math.floor(innerWidth*ratio)),h=Math.max(1,Math.floor(innerHeight*ratio));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;if(!soft)gl.viewport(0,0,w,h)}}
 function inside(o,x,z,pad=0){let a=-(o.angle||0),dx=x-o.x,dz=z-o.z,u=dx*Math.cos(a)-dz*Math.sin(a),v=dx*Math.sin(a)+dz*Math.cos(a);return Math.abs(u)<o.w/2+pad&&Math.abs(v)<o.d/2+pad}
-function blocked(x,z){if(x<-179||x>179||z<-179||z>195)return true;return colliders.some(o=>inside(o,x,z,.39))}
+function blocked(x,z){if(x<west-3||x>179||z<-179||z>195)return true;return colliders.some(o=>inside(o,x,z,.39))}
 function distance(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
 function nearest(){return [...land].sort((a,b)=>distance(pos,{x:a.tx,z:a.tz})-distance(pos,{x:b.tx,z:b.tz}))[0]}
 function toast(str){$('message').textContent=str;$('message').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('message').style.display='none',2500)}
@@ -557,7 +598,7 @@ refreshLabels()
 const welcomeInfo=$('welcome').querySelector('.eyebrow');welcomeInfo.textContent=legacyMode?'Original grid layout · Ghaziabad':'Map-based layout · Ghaziabad';
 const layoutLink=document.createElement('a');layoutLink.href=legacyMode?'?layout=map':'?layout=legacy';layoutLink.textContent=legacyMode?'Switch to map-based campus':'Open original campus layout';layoutLink.style.cssText='display:block;color:#c7f48b;margin-top:10px;font-size:12px;text-decoration:underline;';$('welcome').append(layoutLink);
 if(!legacyMode)$('welcome').querySelector('p').textContent='From the main entrance, follow the campus roads to Central Library, the lecture theatres and CS-IT.';
-const minimap=$('minimap'),ctx=minimap.getContext('2d'),mapW=250,mapH=240,mapL=-186,mapT=-186,scaleX=mapW/372,scaleZ=mapH/390;
+const minimap=$('minimap'),ctx=minimap.getContext('2d'),mapW=250,mapH=240,mapL=left,mapT=-186,scaleX=mapW/span,scaleZ=mapH/390;
 const mx=x=>(x-mapL)*scaleX,mz=z=>(z-mapT)*scaleZ;
 function mapRect(x,z,w,d,a=0){ctx.save();ctx.translate(mx(x),mz(z));ctx.scale(scaleX,scaleZ);ctx.rotate(a);ctx.fillRect(-w/2,-d/2,w,d);ctx.restore()}
 function plotShape(c,shape,o){
@@ -572,13 +613,13 @@ function drawMap(){
  for(let z of GRID_LINES){ctx.beginPath();ctx.moveTo(mx(-180),mz(z));ctx.lineTo(mx(180),mz(z));ctx.stroke()}
  ctx.setLineDash([]);ctx.strokeStyle='#b2c99a';ctx.lineWidth=1.3;ctx.strokeRect(mx(-120),mz(-120),240*scaleX,240*scaleZ);
  for(let o of roads){ctx.fillStyle=o.type==='road'?'#929a94':'#6d8170';mapRect(o.x,o.z,o.w,o.d,o.angle||0)}
- for(let o of land){ctx.fillStyle=o.desc==='garden'?'#84ad61':o.desc==='gate'?'#dfcaab':visited.has(o.name)?'#afca90':'#c78768';if(o.outline){ctx.save();ctx.translate(mx(o.x),mz(o.z));ctx.scale(scaleX,scaleZ);ctx.rotate(o.angle||0);plotShape(ctx,o,layout.find(a=>a.id===o.id));ctx.restore()}else mapRect(o.x,o.z,o.w,o.d,o.angle||0);ctx.fillStyle='#26372b';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(o.grid||'',mx(o.x),mz(o.z)+3)}
+ for(let o of land){ctx.fillStyle=o.desc==='parking'?'#aeb6bf':o.desc==='garden'?'#84ad61':o.desc==='gate'?'#dfcaab':visited.has(o.name)?'#afca90':'#c78768';if(o.outline){ctx.save();ctx.translate(mx(o.x),mz(o.z));ctx.scale(scaleX,scaleZ);ctx.rotate(o.angle||0);plotShape(ctx,o,layout.find(a=>a.id===o.id));ctx.restore()}else mapRect(o.x,o.z,o.w,o.d,o.angle||0);ctx.fillStyle='#26372b';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(o.grid||'',mx(o.x),mz(o.z)+3)}
  for(let [x,z,s] of greenery){ctx.fillStyle='#23452e';ctx.beginPath();ctx.arc(mx(x),mz(z),1.3*s,0,Math.PI*2);ctx.fill()}
  ctx.fillStyle='#cfe0b7';ctx.font='bold 9px system-ui';ctx.textAlign='left';
  for(let r=0;r<6;r++)for(let c=0;c<6;c++)ctx.fillText(GRID[r][c],mx(-176+c*60),mz(-169+r*60));
  ctx.save();ctx.translate(mx(pos.x),mz(pos.z));ctx.rotate(yaw);ctx.shadowColor='#c7f48b';ctx.shadowBlur=7;ctx.fillStyle='#dbffa3';ctx.strokeStyle='#203627';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(-5,5);ctx.lineTo(0,3);ctx.lineTo(5,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
-minimap.addEventListener('click',e=>{let r=minimap.getBoundingClientRect(),x=mapL+((e.clientX-r.left)/r.width*mapW)/scaleX,z=mapT+((e.clientY-r.top)/r.height*mapH)/scaleZ;let l=land.find(o=>inside(o,x,z,1));if(l){go(l);return}if(editing)return;x=clamp(x,-178,178);z=clamp(z,-178,194);if(blocked(x,z)){toast('Choose an open area');return}enter();overview=false;$('overview').classList.remove('active');pos.x=x;pos.z=z;jumpY=jumpV=0;toast('Plot '+gridAt(x,z));drawMap();canvas.focus()});
+minimap.addEventListener('click',e=>{let r=minimap.getBoundingClientRect(),x=mapL+((e.clientX-r.left)/r.width*mapW)/scaleX,z=mapT+((e.clientY-r.top)/r.height*mapH)/scaleZ;let l=land.find(o=>inside(o,x,z,1));if(l){go(l);return}if(editing)return;x=clamp(x,west-2,178);z=clamp(z,-178,194);if(blocked(x,z)){toast('Choose an open area');return}enter();overview=false;$('overview').classList.remove('active');pos.x=x;pos.z=z;jumpY=jumpV=0;toast('Plot '+gridAt(x,z));drawMap();canvas.focus()});
 $('start').onclick=()=>{const gate=land.find(o=>o.desc==='gate');if(gate)go(gate);else{enter();overview=false;$('overview').classList.remove('active');canvas.focus()}};$('overview').onclick=()=>{if(editing){mapAngle+=Math.PI/4;return}enter();overview=!overview;$('overview').classList.toggle('active',overview);$('mode').textContent=overview?'BIRD’S-EYE VIEW':'FREE ROAM';if(document.pointerLockElement)document.exitPointerLock();toast(overview?'Drag to rotate the campus':'Back to free roam')};
 $('light').onclick=()=>{night=!night;$('light').textContent=night?'☾ Dusk':'☀ Day';$('light').classList.toggle('active',night)};
 $('help').onclick=()=>{$('keys').classList.toggle('show');$('help').classList.toggle('active')};
@@ -633,8 +674,8 @@ function renderSoft(m,sky,fog,tint,dark,t,cp){
    map dragging uses a lightweight position preview until release. */
 let editing=false,selectedId=layout[0]?.id||null,history=[],savedJSON=JSON.stringify(layout),mapDrag=null;
 const editorMap=$('editorMap'), ec=editorMap.getContext('2d'),ew=310,eh=310;
-const ex=x=>(x+186)/372*ew,ez=z=>(z+186)/390*eh,unx=x=>x/ew*372-186,unz=z=>z/eh*390-186;
-const footprint={guard:[15,12],arc:[56,35],library:[32,22],csit:[73,47],gate:[86,16],tall:[86,27],admin:[45,31],garden:[46,46],one:[42,19],two:[46,28],three:[36,24],four:[43,22],generic:[23,15],tree:[5,5],road:[8,28]};
+const ex=x=>(x-left)/span*ew,ez=z=>(z+186)/390*eh,unx=x=>x/ew*span+left,unz=z=>z/eh*390-186;
+const footprint={parking:[128,15],hostel:[38,23],mechanical:[56,21],canteen:[20,25],guard:[15,12],arc:[56,35],library:[32,22],csit:[73,47],gate:[86,16],tall:[86,27],admin:[45,31],garden:[46,46],one:[42,19],two:[46,28],three:[36,24],four:[43,22],generic:[23,15],tree:[5,5],road:[8,28]};
 function getSelected(){return layout.find(o=>o.id===selectedId)}
 function selectedShape(o){let sz=gardenSize[o.id]||(o.kind==='photo'?[o.photo.width,o.photo.depth]:footprint[o.kind]||footprint.generic);return {x:o.x,z:o.z,w:sz[0]*o.width/100,d:sz[1]*o.depth/100,angle:o.rotation*Math.PI/180}}
 function dirty(){return JSON.stringify(layout)!==savedJSON}
@@ -644,16 +685,16 @@ function drawEditorMap(){if(!editing)return;
  ec.clearRect(0,0,ew,eh);ec.fillStyle='#263f34';ec.fillRect(0,0,ew,eh);
  ec.fillStyle='#3c6044';ec.fillRect(ex(-180),ez(-180),ex(180)-ex(-180),ez(180)-ez(-180));
  ec.setLineDash([4,4]);ec.strokeStyle='#b8cda98c';ec.lineWidth=.8;for(let x of GRID_LINES){ec.beginPath();ec.moveTo(ex(x),ez(-180));ec.lineTo(ex(x),ez(180));ec.stroke()}for(let z of GRID_LINES){ec.beginPath();ec.moveTo(ex(-180),ez(z));ec.lineTo(ex(180),ez(z));ec.stroke()}ec.setLineDash([]);ec.strokeStyle='#b2c99a';ec.lineWidth=1.2;ec.strokeRect(ex(-120),ez(-120),ex(120)-ex(-120),ez(120)-ez(-120));
- for(let o of roads){ec.save();ec.translate(ex(o.x),ez(o.z));ec.scale(ew/372,eh/390);ec.rotate(o.angle||0);ec.fillStyle=o.type==='road'?'#a4a89b':'#9aa7927c';ec.fillRect(-o.w/2,-o.d/2,o.w,o.d);ec.restore()}
+ for(let o of roads){ec.save();ec.translate(ex(o.x),ez(o.z));ec.scale(ew/span,eh/390);ec.rotate(o.angle||0);ec.fillStyle=o.type==='road'?'#a4a89b':'#9aa7927c';ec.fillRect(-o.w/2,-o.d/2,o.w,o.d);ec.restore()}
  for(let [x,z] of greenery){if(x<-180||x>180||z<-180||z>195)continue;ec.fillStyle='#234a32';ec.beginPath();ec.arc(ex(x),ez(z),1.5,0,Math.PI*2);ec.fill()}
  for(let o of [...layout].sort((a,b)=>(a.id===selectedId?1:0)-(b.id===selectedId?1:0))){
    let s=selectedShape(o),sel=o.id===selectedId;
-   ec.save();ec.translate(ex(s.x),ez(s.z));ec.scale(ew/372,eh/390);ec.rotate(s.angle);
-   ec.fillStyle=sel?'#ccf58b':o.kind==='tree'||o.kind==='garden'?'#82ad60':o.kind==='road'?'#a4a89b':o.kind==='gate'?'#ddc5a1':o.color||'#c78769';
+   ec.save();ec.translate(ex(s.x),ez(s.z));ec.scale(ew/span,eh/390);ec.rotate(s.angle);
+   ec.fillStyle=sel?'#ccf58b':o.kind==='tree'||o.kind==='garden'?'#82ad60':['road','parking'].includes(o.kind)?'#a4a89b':o.kind==='gate'?'#ddc5a1':o.color||'#c78769';
    ec.strokeStyle=sel?'#ecffc7':'#243e31';ec.lineWidth=sel?1.2:.65;
    if(plotShape(ec,land.find(a=>a.id===o.id),o)){ec.stroke()}else if(o.kind==='tree'){ec.beginPath();ec.ellipse(0,0,s.w/2,s.d/2,0,0,Math.PI*2);ec.fill();ec.stroke()}else{ec.fillRect(-s.w/2,-s.d/2,s.w,s.d);ec.strokeRect(-s.w/2,-s.d/2,s.w,s.d)}
    if(sel){ec.strokeStyle='#d9ff9e';ec.setLineDash([1.5,2]);ec.strokeRect(-s.w/2-2,-s.d/2-2,s.w+4,s.d+4);ec.setLineDash([])}
-   ec.restore();if(isBuilding(o)||o.kind==='garden'||o.kind==='gate'){ec.fillStyle=sel?'#193323':'#223b2f';ec.font='bold 9px system-ui';ec.textAlign='center';ec.fillText(({gate:'Gate',tall:'6-storey',admin:'Admin',two:'Pillars',garden:'Garden'}[o.kind]||o.name),ex(o.x),ez(o.z)+3,Math.max(10,s.w*ew/372-3))}
+   ec.restore();if(isBuilding(o)||o.kind==='parking'||o.kind==='garden'||o.kind==='gate'){ec.fillStyle=sel?'#193323':'#223b2f';ec.font='bold 9px system-ui';ec.textAlign='center';ec.fillText(({gate:'Gate',tall:'6-storey',admin:'Admin',two:'Pillars',garden:'Garden'}[o.kind]||o.name),ex(o.x),ez(o.z)+3,Math.max(10,s.w*ew/span-3))}
  }
  ec.fillStyle='#d5e5c2';ec.font='bold 11px system-ui';ec.textAlign='left';for(let r=0;r<6;r++)for(let c=0;c<6;c++)ec.fillText(GRID[r][c],ex(-176+c*60),ez(-169+r*60));
 }
@@ -663,10 +704,10 @@ for(let p of plotCenters){let opt=document.createElement('option');opt.value=p.n
 plotSelect.onchange=()=>{let o=getSelected(),p=plotCenters.find(p=>p.name===plotSelect.value);if(!o||!p)return;remember();o.x=p.x;o.z=p.z;commit();stateStatus('Moved to plot '+p.name+' · Save to keep this layout.')};
 function fillEditor(){
  let select=$('objectSelect');select.replaceChildren();for(let o of layout){let opt=document.createElement('option');opt.value=o.id;opt.textContent=(isBuilding(o)?'▦ ':o.kind==='tree'?'♣ ':o.kind==='garden'?'♧ ':o.kind==='gate'?'▥ ':'▰ ')+o.name;select.append(opt)}let o=getSelected();if(!o){selectedId=layout[0]?.id;o=getSelected()}if(!o)return;select.value=o.id;plotSelect.value='';plotSelect.options[0].textContent='Current: '+gridSpan(o.x,o.z,selectedShape(o).w,selectedShape(o).d);
- $('editName').value=o.name;$('editX').value=Math.round(o.x);$('editZ').value=Math.round(o.z);$('editRotation').value=o.rotation;$('editWidth').value=o.width;$('editDepth').value=o.depth;$('editHeight').value=o.height;
+ $('editName').value=o.name;$('editX').min=west;$('editX').value=Math.round(o.x);$('editZ').value=Math.round(o.z);$('editRotation').value=o.rotation;$('editWidth').value=o.width;$('editDepth').value=o.depth;$('editHeight').value=o.height;
  for(let field of ['Rotation','Width','Depth','Height'])$('out'+field).textContent=$('edit'+field).value+(field==='Rotation'?'°':'%');
  $('editHeight').disabled=o.kind==='road';$('buildingOptions').classList.toggle('hidden',!isBuilding(o)||o.kind==='photo');$('photoOptions').classList.toggle('hidden',o.kind!=='photo');if(o.kind==='photo'){let q=o.photo;$('photoDetail').textContent=Object.keys(q.faces).length+' photo '+(Object.keys(q.faces).length===1?'side':'sides')+' · '+Math.round(q.width*o.width/100*10)/10+' × '+Math.round(q.depth*o.depth/100*10)/10+' × '+Math.round(q.height*o.height/100*10)/10+' m';}
- $('editFloors').min=o.kind==='guard'?1:2;$('editFloors').value=o.floors;$('editWindows').value=o.windows;$('editMaterial').value=o.material;$('editColor').value=o.color||(o.material==='concrete'?'#9ba6a8':o.material==='smooth'?'#d1c8b6':o.material==='brick'?'#965743':null)||({one:'#aa6c55',two:'#a7624a',three:'#bf925e',four:'#ad6e5d',generic:'#a65f4c'}[o.kind]||'#a65f4c');
+ $('editFloors').min=['guard','canteen','parking'].includes(o.kind)?1:2;$('editFloors').value=o.floors;$('editWindows').value=o.windows;$('editMaterial').value=o.material;$('editColor').value=o.color||(o.material==='concrete'?'#9ba6a8':o.material==='smooth'?'#d1c8b6':o.material==='brick'?'#965743':null)||({one:'#aa6c55',two:'#a7624a',three:'#bf925e',four:'#ad6e5d',generic:'#a65f4c'}[o.kind]||'#a65f4c');
  $('originalColor').disabled=!o.color;refreshSelectedLabels();drawEditorMap();stateStatus()
 }
 function selectObject(id){if(layout.some(o=>o.id===id)){selectedId=id;fillEditor()}}
@@ -677,7 +718,7 @@ function closeEditor(){editing=false;$('hud').classList.remove('editing');$('bui
 $('editToggle').onclick=()=>editing?closeEditor():beginEditor();$('closeEditor').onclick=closeEditor;
 $('objectSelect').onchange=e=>selectObject(e.target.value);
 $('editName').onchange=e=>{let name=e.target.value.trim().slice(0,45);if(name)editProperty('name',name);else fillEditor()};
-for(let [id,key,min,max] of [['editX','x',-176,176],['editZ','z',-176,176],['editFloors','floors',2,8]])$(id).onchange=e=>editProperty(key,Math.round(limit(e.target.value,key==='floors'&&getSelected()?.kind==='guard'?1:min,max,getSelected()?.[key]||min)));
+for(let [id,key,min,max] of [['editX','x',west,176],['editZ','z',west,176],['editFloors','floors',2,8]])$(id).onchange=e=>editProperty(key,Math.round(limit(e.target.value,key==='floors'&&['guard','canteen'].includes(getSelected()?.kind)?1:min,max,getSelected()?.[key]||min)));
 for(let field of ['Rotation','Width','Depth','Height']){let key=field.toLowerCase(),el=$('edit'+field);el.oninput=()=>{$('out'+field).textContent=el.value+(field==='Rotation'?'°':'%')};el.onchange=()=>editProperty(key,Number(el.value))}
 $('editWindows').onchange=e=>editProperty('windows',e.target.value);$('editMaterial').onchange=e=>editProperty('material',e.target.value);$('editColor').onchange=e=>editProperty('color',e.target.value);$('originalColor').onclick=()=>editProperty('color',null);
 function addObject(kind){if(layout.length>=60){stateStatus('Up to 60 objects are supported. Delete one to add another.');return}remember();let n=layout.filter(o=>o.kind===kind).length+1,name=kind==='generic'?'New Building '+n:kind==='tree'?'Tree '+n:'Road '+n;
@@ -690,10 +731,10 @@ $('resetLayout').onclick=()=>{if(!confirm('Restore the published layout for this
 $('exportLayout').onclick=()=>{let blob=new Blob([JSON.stringify(layout,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=legacyMode?'akgec-campus-layout.json':'campus-map-layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stateStatus('Layout exported as JSON.')};
 $('importLayout').onclick=()=>$('layoutFile').click();
 $('layoutFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>25000000)throw Error('Too large');let next=cleanLayout(JSON.parse(await f.text()));if(!next||!next.length)throw Error('Invalid layout');remember();layout=next;selectedId=layout[0].id;commit();stateStatus('Layout imported. Save to keep it.')}catch(_){stateStatus('Could not import: choose a valid campus layout JSON.')}e.target.value=''};
-$('saveLayout').onclick=async()=>{let b=$('saveLayout'),text=JSON.stringify(layout);b.disabled=true;b.textContent='Saving…';try{try{await layoutDB('readwrite',text)}catch(_){localStorage.setItem(STORE,text)}savedJSON=text;stateStatus('✓ Saved in this browser.');toast('Campus layout saved')}catch(e){stateStatus('Could not save: browser storage is full or unavailable. Export JSON to keep a copy.')}finally{b.disabled=false;b.textContent='Save layout'}};
+$('saveLayout').onclick=async()=>{let b=$('saveLayout'),text=JSON.stringify(layout);b.disabled=true;b.textContent='Saving…';try{try{await layoutDB('readwrite',text)}catch(_){localStorage.setItem(STORE,text)}savedJSON=text;try{localStorage.setItem(STORE+'-expanded','1')}catch{}stateStatus('✓ Saved in this browser.');toast('Campus layout saved')}catch(e){stateStatus('Could not save: browser storage is full or unavailable. Export JSON to keep a copy.')}finally{b.disabled=false;b.textContent='Save layout'}};
 function mapWorld(e){let r=editorMap.getBoundingClientRect();return {x:unx((e.clientX-r.left)/r.width*ew),z:unz((e.clientY-r.top)/r.height*eh)}}
-editorMap.addEventListener('pointerdown',e=>{if(!editing)return;e.preventDefault();let p=mapWorld(e),found=[...layout].reverse().find(o=>inside(selectedShape(o),p.x,p.z,2));if(found){selectObject(found.id);mapDrag={id:found.id,dx:found.x-p.x,dz:found.z-p.z,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId)}else if(getSelected()){let o=getSelected();mapDrag={id:o.id,dx:0,dz:0,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId);o.x=limit(Math.round(p.x),-176,176,0);o.z=limit(Math.round(p.z),-176,176,0);mapDrag.moved=true;drawEditorMap()}});
-editorMap.addEventListener('pointermove',e=>{if(!mapDrag)return;let p=mapWorld(e),o=layout.find(o=>o.id===mapDrag.id);if(!o)return;let x=limit(Math.round(p.x+mapDrag.dx),-176,176,0),z=limit(Math.round(p.z+mapDrag.dz),-176,176,0);if(x===o.x&&z===o.z)return;o.x=x;o.z=z;mapDrag.moved=true;$('editX').value=x;$('editZ').value=z;drawEditorMap()});
+editorMap.addEventListener('pointerdown',e=>{if(!editing)return;e.preventDefault();let p=mapWorld(e),found=[...layout].reverse().find(o=>inside(selectedShape(o),p.x,p.z,2));if(found){selectObject(found.id);mapDrag={id:found.id,dx:found.x-p.x,dz:found.z-p.z,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId)}else if(getSelected()){let o=getSelected();mapDrag={id:o.id,dx:0,dz:0,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId);o.x=limit(Math.round(p.x),west,176,0);o.z=limit(Math.round(p.z),west,176,0);mapDrag.moved=true;drawEditorMap()}});
+editorMap.addEventListener('pointermove',e=>{if(!mapDrag)return;let p=mapWorld(e),o=layout.find(o=>o.id===mapDrag.id);if(!o)return;let x=limit(Math.round(p.x+mapDrag.dx),west,176,0),z=limit(Math.round(p.z+mapDrag.dz),west,176,0);if(x===o.x&&z===o.z)return;o.x=x;o.z=z;mapDrag.moved=true;$('editX').value=x;$('editZ').value=z;drawEditorMap()});
 function finishDrag(){if(!mapDrag)return;let d=mapDrag;mapDrag=null;if(d.moved){remember(d.snapshot);commit();stateStatus('Object moved. Save to keep this layout.')}}
 editorMap.addEventListener('pointerup',finishDrag);editorMap.addEventListener('pointercancel',finishDrag);editorMap.addEventListener('lostpointercapture',finishDrag);
 // Escape leaves the editor without discarding unsaved in-session work.
