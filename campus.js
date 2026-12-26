@@ -6,14 +6,11 @@ init().catch(e=>{console.error(e);$('error').style.display='grid'});
 async function init(){
 const V=[],C=[], faces=[], colliders=[], land=[], labels=[], roads=[], greenery=[], photoFaces=[], photoCache=new Map();
 // Retain the existing saved layout and coordinates. New plots form a perimeter around A–P.
-const legacyMode=new URLSearchParams(location.search).get('layout')==='legacy';
-const STORE=legacyMode?'akgec-campus-layout-grid4-v1':'akgec-campus-marked-v2';
-const DB_SLOT=legacyMode?'active-grid4':'active-marked-v2';
+const legacyMode=false;
 const GRID=[['Q','R','S','T','U','V'],['W','A','B','C','D','X'],['Y','E','F','G','H','Z'],['AA','I','J','K','L','AB'],['AC','M','N','O','P','AD'],['AE','AF','AG','AH','AI','AJ']];
 const west=legacyMode?-176:-246, left=west-10, span=186-left;
 const GRID_LINES=[-180,-120,-60,0,60,120,180], GRID_HALF=180, GRID_CELL=60;
 const plotCenters=GRID.flatMap((row,r)=>row.map((name,c)=>({name,x:-150+c*60,z:-150+r*60})));
-function availablePlot(){let ordered=[...plotCenters.filter(p=>p.name.length>1||p.name.charCodeAt(0)>80),...plotCenters.filter(p=>p.name.length===1&&p.name.charCodeAt(0)<=80)];let found=ordered.find(p=>layout.every(o=>!inside(selectedShape(o),p.x,p.z,15))&&Math.abs(p.x)>8);return found?[found.x,found.z]:[150,150]}
 
 let defaultLayout=[
 {id:'gate',name:'Main Entrance',kind:'gate',x:0,z:90,floors:2},
@@ -35,18 +32,14 @@ function cleanLayout(list){if(!Array.isArray(list)||list.length>60||!list.length
 try {const res=await fetch(legacyMode?'./campus-layout.json':'./campus-map-layout.json',{cache:'no-cache'});if(res.ok){const published=cleanLayout(await res.json());if(published?.length)defaultLayout=published}}catch(_){}
 if(!legacyMode&&defaultLayout[0]?.x===0&&defaultLayout[0]?.z===90)defaultLayout=[{"id":"gate","name":"Main Entrance","kind":"gate","x":-164.527,"z":-91.216,"rotation":145,"floors":2,"width":48,"depth":58,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"guard","name":"Guard Room","kind":"guard","x":-139.865,"z":-85.473,"rotation":66,"floors":1,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"admin","name":"Administration Block","kind":"admin","x":-90.541,"z":-43.919,"rotation":145,"floors":3,"width":82,"depth":140,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"library","name":"Central Library","kind":"library","x":-62.838,"z":0,"rotation":53,"floors":4,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"lecture","name":"Lecture Theatres","kind":"arc","x":8.108,"z":21.284,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"garden-west","name":"Library Garden","kind":"garden","x":-33.784,"z":-13.851,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden-east","name":"Triangle Garden","kind":"garden","x":-8.446,"z":-2.703,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden-csit","name":"CS-IT Garden","kind":"garden","x":80.068,"z":44.257,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"csit","name":"CS-IT Block","kind":"csit","x":125,"z":94.595,"rotation":9,"floors":6,"width":100,"depth":100,"height":150,"windows":"standard","material":"brick","color":"#965743"},{"id":"parking","kind":"parking","name":"Main Gate Parking","x":-178.041,"z":-91.89,"rotation":324,"floors":1,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":null},{"id":"canteen","kind":"canteen","name":"Canteen","x":-48.649,"z":-62.162,"rotation":282,"floors":1,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":"#965743"},{"id":"mechanical","kind":"mechanical","name":"Mechanical Block","x":6.419,"z":-24.324,"rotation":41,"floors":3,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":"#965743"},{"id":"hostel","kind":"hostel","name":"Girls’ Hostel","x":103.041,"z":-35.473,"rotation":118,"floors":4,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":"#965743"}];
 let layout=copy(defaultLayout),activeSpec=null,windowIndex=0,sceneVersion=0;
-try{const raw=localStorage.getItem(STORE);if(raw){const saved=cleanLayout(JSON.parse(raw));if(saved)layout=saved}}catch(_){}
-function layoutDB(mode,value){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('Storage not available'));return}let req=indexedDB.open('akgec-campus-builder-v3',1);req.onupgradeneeded=()=>{let db=req.result;if(!db.objectStoreNames.contains('layouts'))db.createObjectStore('layouts')};req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Storage blocked'));req.onsuccess=()=>{let db=req.result;try{let tx=db.transaction('layouts',mode),st=tx.objectStore('layouts'),q=mode==='readwrite'?st.put(value,DB_SLOT):st.get(DB_SLOT),result;q.onsuccess=()=>result=q.result;tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error||Error('Aborted'))}}catch(e){db.close();reject(e)}}})}
-try{const stored=await layoutDB('readonly');if(stored){const valid=cleanLayout(JSON.parse(stored));if(valid)layout=valid}}catch(_){}
-// Add the new landmarks to pre-expansion local saves once. Preserve personal edits.
-if(!legacyMode){
- const stamp=layout.some(o=>o.id==='mechanical'||o.id==='canteen');
- if(!stamp&&layout.some(o=>o.id==='lecture')&&!localStorageSafe()){
-  for(const item of defaultLayout)if(['parking','canteen','hostel','mechanical'].includes(item.kind)&&!layout.some(o=>o.id===item.id))layout.push(copy(item));
-  for(const item of layout)if(!item.color&&(isBuilding(item)||item.kind==='gate'))item.color='#965743';
- }
+const editing=false;
+if(location.hash==='#recover-local-draft'){
+ const DB_SLOT='active-marked-v2';
+ function readDraft(){return new Promise((resolve,reject)=>{if(!window.indexedDB){reject(Error('Storage not available'));return}let req=indexedDB.open('akgec-campus-builder-v3',1);req.onupgradeneeded=()=>{let db=req.result;if(!db.objectStoreNames.contains('layouts'))db.createObjectStore('layouts')};req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Storage blocked'));req.onsuccess=()=>{let db=req.result;try{let tx=db.transaction('layouts','readonly'),st=tx.objectStore('layouts'),q=st.get(DB_SLOT),result;q.onsuccess=()=>result=q.result;tx.oncomplete=()=>{db.close();resolve(result)};tx.onerror=()=>{db.close();reject(tx.error)};tx.onabort=()=>{db.close();reject(tx.error||Error('Aborted'))}}catch(e){db.close();reject(e)}}})}
+ const backup=document.createElement('button');backup.className='tool';backup.textContent='Download my previous draft';
+ backup.onclick=async()=>{let data;try{data=await readDraft()}catch{}try{data=data||localStorage.getItem('akgec-campus-marked-v2');if(!data||!Array.isArray(JSON.parse(data)))throw Error();const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));link.download='campus-map-layout.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)}catch{backup.textContent='No draft found in this browser'}};
+ $('welcome').append(backup)
 }
-function localStorageSafe(){try{return localStorage.getItem(STORE+'-expanded')==='1'}catch{return false}}
 function transformPoint(p){if(!activeSpec)return p;const o=activeSpec,a=o.rotation*Math.PI/180,x=p[0]*o.width/100,z=p[2]*o.depth/100;return [o.x+x*Math.cos(a)-z*Math.sin(a),p[1]*o.height/100,o.z+x*Math.sin(a)+z*Math.cos(a)]}
 function gridAt(x,z){return GRID[Math.max(0,Math.min(5,Math.floor((z+180)/60)))][Math.max(0,Math.min(5,Math.floor((x+180)/60)))]}
 function gridSpan(x,z,w,d){let a=gridAt(x-w*.35,z-d*.25),b=gridAt(x+w*.35,z+d*.25);return a===b?a:a+'–'+b}
@@ -627,10 +620,9 @@ function go(o){if(!o||editing)return;enter();overview=false;$('overview').classL
 
 function updateDirectory(){let el=$('destinations');el.replaceChildren();for(let o of land){let b=document.createElement('button');b.className='dest'+(visited.has(o.name)?' visited':'')+(o.name===lastLoc?' active':'');let dot=document.createElement('span');dot.className='dot';let n=document.createElement('span');n.textContent=o.name;let e=document.createElement('em');e.textContent=o.grid||'↗';b.append(dot,n,e);b.addEventListener('click',()=>go(o));el.append(b)}}
 updateDirectory();$('overview').classList.add('active');
-function refreshLabels(){$('labels').replaceChildren();for(let l of labels){let e=document.createElement('div');e.className='worldlabel';e.textContent=l.text;l.el=e;if(l.id)e.addEventListener('click',()=>{if(editing)selectObject(l.id)});$('labels').append(e)}}
+function refreshLabels(){$('labels').replaceChildren();for(let l of labels){let e=document.createElement('div');e.className='worldlabel';e.textContent=l.text;l.el=e;$('labels').append(e)}}
 refreshLabels()
 const welcomeInfo=$('welcome').querySelector('.eyebrow');welcomeInfo.textContent=legacyMode?'Original grid layout · Ghaziabad':'Map-based layout · Ghaziabad';
-const layoutLink=document.createElement('a');layoutLink.href=legacyMode?'?layout=map':'?layout=legacy';layoutLink.textContent=legacyMode?'Switch to map-based campus':'Open original campus layout';layoutLink.style.cssText='display:block;color:#c7f48b;margin-top:10px;font-size:12px;text-decoration:underline;';$('welcome').append(layoutLink);
 if(!legacyMode)$('welcome').querySelector('p').textContent='From the main entrance, follow the campus roads to Central Library, the lecture theatres and CS-IT.';
 const minimap=$('minimap'),ctx=minimap.getContext('2d'),mapW=250,mapH=240,mapL=left,mapT=-186,scaleX=mapW/span,scaleZ=mapH/390;
 const mx=x=>(x-mapL)*scaleX,mz=z=>(z-mapT)*scaleZ;
@@ -705,182 +697,6 @@ function renderSoft(m,sky,fog,tint,dark,t,cp){
    let cx=(d0[0]+d1[0]+d2[0])/3,cy=(d0[1]+d1[1]+d2[1])/3;let expand=p=>{let dx=p[0]-cx,dy=p[1]-cy,len=Math.hypot(dx,dy)||1;return [p[0]+dx/len*.85,p[1]+dy/len*.85]};let q0=expand(d0),q1=expand(d1),q2=expand(d2);gfx.save();gfx.beginPath();gfx.moveTo(q0[0],q0[1]);gfx.lineTo(q1[0],q1[1]);gfx.lineTo(q2[0],q2[1]);gfx.closePath();gfx.clip();gfx.setTransform(a,b,c,d,tx,ty);gfx.drawImage(img,0,0);gfx.restore()
  }
  out.sort((a,b)=>b.depth-a.depth);for(let f of out){if(f.asset?.ready&&f.uv){if(f.amt>.02)paint(f.poly,f.col);gfx.save();gfx.globalAlpha=1-f.amt*.65;if(night)gfx.filter='brightness(70%)';for(let i=1;i<f.poly.length-1;i++)textureTriangle(f.asset.img,[f.uv[0],f.uv[i],f.uv[i+1]],[f.poly[0],f.poly[i],f.poly[i+1]]);gfx.restore()}else paint(f.poly,f.col)}
-}
-/* Visual campus editor. Model geometry is regenerated on an actual edit;
-   map dragging uses a lightweight position preview until release. */
-let editing=false,selectedId=layout[0]?.id||null,history=[],savedJSON=JSON.stringify(layout),mapDrag=null;
-const editorMap=$('editorMap'), ec=editorMap.getContext('2d'),ew=310,eh=310;
-const ex=x=>(x-left)/span*ew,ez=z=>(z+186)/390*eh,unx=x=>x/ew*span+left,unz=z=>z/eh*390-186;
-const footprint={lamp:[5,5],parking:[128,15],hostel:[38,23],mechanical:[56,21],canteen:[20,25],guard:[15,12],arc:[56,35],library:[32,22],csit:[73,47],gate:[86,16],tall:[86,27],admin:[45,31],garden:[46,46],one:[42,19],two:[46,28],three:[36,24],four:[43,22],generic:[23,15],tree:[5,5],road:[8,28]};
-function getSelected(){return layout.find(o=>o.id===selectedId)}
-function selectedShape(o){if(linear(o))return {x:o.x,z:o.z,w:o.width,d:o.depth,angle:o.rotation*Math.PI/180};let sz=gardenSize[o.id]||(o.kind==='photo'?[o.photo.width,o.photo.depth]:footprint[o.kind]||footprint.generic);return {x:o.x,z:o.z,w:sz[0]*o.width/100,d:sz[1]*o.depth/100,angle:o.rotation*Math.PI/180}}
-function dirty(){return JSON.stringify(layout)!==savedJSON}
-function stateStatus(msg){$('editStatus').textContent=msg|| (dirty()?'Unsaved changes · Save to keep this layout.':'Layout saved in this browser.');$('undoEdit').disabled=!history.length;$('deleteObject').disabled=!getSelected()||layout.length<2;}
-function remember(snapshot=copy(layout)){history.push(snapshot);if(history.length>24)history.shift();stateStatus()}
-function drawEditorMap(){if(!editing)return;
- ec.clearRect(0,0,ew,eh);ec.fillStyle='#263f34';ec.fillRect(0,0,ew,eh);
- ec.fillStyle='#3c6044';ec.fillRect(ex(-180),ez(-180),ex(180)-ex(-180),ez(180)-ez(-180));
- ec.setLineDash([4,4]);ec.strokeStyle='#b8cda98c';ec.lineWidth=.8;for(let x of GRID_LINES){ec.beginPath();ec.moveTo(ex(x),ez(-180));ec.lineTo(ex(x),ez(180));ec.stroke()}for(let z of GRID_LINES){ec.beginPath();ec.moveTo(ex(-180),ez(z));ec.lineTo(ex(180),ez(z));ec.stroke()}ec.setLineDash([]);ec.strokeStyle='#b2c99a';ec.lineWidth=1.2;ec.strokeRect(ex(-120),ez(-120),ex(120)-ex(-120),ez(120)-ez(-120));
- for(let o of roads){ec.save();ec.translate(ex(o.x),ez(o.z));ec.scale(ew/span,eh/390);ec.rotate(o.angle||0);ec.fillStyle=o.type==='road'?'#a4a89b':'#9aa7927c';ec.fillRect(-o.w/2,-o.d/2,o.w,o.d);ec.restore()}
- for(let [x,z] of greenery){if(x<-180||x>180||z<-180||z>195)continue;ec.fillStyle='#234a32';ec.beginPath();ec.arc(ex(x),ez(z),1.5,0,Math.PI*2);ec.fill()}
- for(let o of [...layout].sort((a,b)=>(a.id===selectedId?1:0)-(b.id===selectedId?1:0))){
-   let s=selectedShape(o),sel=o.id===selectedId;
-   ec.save();ec.translate(ex(s.x),ez(s.z));ec.scale(ew/span,eh/390);ec.rotate(s.angle);
-   ec.fillStyle=sel?'#ccf58b':o.kind==='tree'||o.kind==='garden'?'#82ad60':['road','parking'].includes(o.kind)?'#a4a89b':o.kind==='gate'?'#ddc5a1':o.color||'#c78769';
-   ec.strokeStyle=sel?'#ecffc7':'#243e31';ec.lineWidth=sel?1.2:.65;
-   if(o.kind==='lamp'){ec.fillStyle=sel?'#ceff81':'#ffdc85';ec.beginPath();ec.arc(0,0,4,0,Math.PI*2);ec.fill();ec.stroke();ec.fillRect(2,-1,5,2)}else if(linear(o)){ec.fillStyle=sel?'#ceff81':o.kind==='steelGate'?'#b9d9ed':'#ffb695';ec.fillRect(-s.w/2,-1.8,s.w,3.6)}else if(plotShape(ec,land.find(a=>a.id===o.id),o)){ec.stroke()}else if(o.kind==='tree'){ec.beginPath();ec.ellipse(0,0,s.w/2,s.d/2,0,0,Math.PI*2);ec.fill();ec.stroke()}else{ec.fillRect(-s.w/2,-s.d/2,s.w,s.d);ec.strokeRect(-s.w/2,-s.d/2,s.w,s.d)}
-   if(sel){ec.strokeStyle='#d9ff9e';ec.setLineDash([1.5,2]);ec.strokeRect(-s.w/2-2,-s.d/2-2,s.w+4,s.d+4);ec.setLineDash([])}
-   ec.restore();if(isBuilding(o)||o.kind==='parking'||o.kind==='garden'||o.kind==='gate'){ec.fillStyle=sel?'#193323':'#223b2f';ec.font='bold 9px system-ui';ec.textAlign='center';ec.fillText(({gate:'Gate',tall:'6-storey',admin:'Admin',two:'Pillars',garden:'Garden'}[o.kind]||o.name),ex(o.x),ez(o.z)+3,Math.max(10,s.w*ew/span-3))}
- }
- ec.fillStyle='#d5e5c2';ec.font='bold 11px system-ui';ec.textAlign='left';for(let r=0;r<6;r++)for(let c=0;c<6;c++)ec.fillText(GRID[r][c],ex(-176+c*60),ez(-169+r*60));
-}
-function refreshSelectedLabels(){for(let l of labels)l.el?.classList.toggle('selected',editing&&l.id===selectedId)}
-const plotSelect=$('plotSelect');
-for(let p of plotCenters){let opt=document.createElement('option');opt.value=p.name;opt.textContent='Plot '+p.name;plotSelect.append(opt)}
-plotSelect.onchange=()=>{let o=getSelected(),p=plotCenters.find(p=>p.name===plotSelect.value);if(!o||!p)return;remember();o.x=p.x;o.z=p.z;commit();stateStatus('Moved to plot '+p.name+' · Save to keep this layout.')};
-const sizeControls={
- Width:['Width',45,170,5,'Length',1,100,.5],
- Depth:['Depth',45,220,5,'Thickness',.2,1.5,.1],
- Height:['Height',55,150,5,'Height',.5,6,.1]
-};
-function sizeOutput(field){const el=$('edit'+field);$('out'+field).textContent=el.value+(field==='Rotation'?'°':linear(getSelected())?' m':'%')}
-function configureSizes(wall){
- for(const [field,settings] of Object.entries(sizeControls)){
-  const [label,min,max,step]=settings.slice(wall?4:0),input=$('edit'+field);
-  input.min=min;input.max=max;input.step=step;
-  $('out'+field).parentNode.firstChild.nodeValue=label+' ';
- }
- $('editRotation').step=wall?1:5
-}
-function fillEditor(){
- let select=$('objectSelect');select.replaceChildren();for(let o of layout){let opt=document.createElement('option');opt.value=o.id;opt.textContent=(isBuilding(o)?'▦ ':o.kind==='tree'?'♣ ':o.kind==='garden'?'♧ ':o.kind==='gate'?'▥ ':'▰ ')+o.name;select.append(opt)}let o=getSelected();if(!o){selectedId=layout[0]?.id;o=getSelected()}if(!o)return;select.value=o.id;plotSelect.value='';plotSelect.options[0].textContent='Current: '+gridSpan(o.x,o.z,selectedShape(o).w,selectedShape(o).d);
- configureSizes(linear(o));
- if(o.kind==='steelGate'){$('editWidth').min=2;$('editWidth').max=24;$('outWidth').parentNode.firstChild.nodeValue='Width '}
- if($('gateState')){$('gateState').classList.toggle('hidden',o.kind!=='steelGate');$('gateState').textContent=o.open?'Close gate':'Open gate'}
- $('editName').value=o.name;$('editX').min=west;$('editX').value=Math.round(o.x);$('editZ').value=Math.round(o.z);$('editRotation').value=o.rotation;$('editWidth').value=o.width;$('editDepth').value=o.depth;$('editHeight').value=o.height;
- for(let field of ['Rotation','Width','Depth','Height'])sizeOutput(field);
- $('editHeight').disabled=o.kind==='road';$('buildingOptions').classList.toggle('hidden',!isBuilding(o)||o.kind==='photo');$('photoOptions').classList.toggle('hidden',o.kind!=='photo');if(o.kind==='photo'){let q=o.photo;$('photoDetail').textContent=Object.keys(q.faces).length+' photo '+(Object.keys(q.faces).length===1?'side':'sides')+' · '+Math.round(q.width*o.width/100*10)/10+' × '+Math.round(q.depth*o.depth/100*10)/10+' × '+Math.round(q.height*o.height/100*10)/10+' m';}
- $('editFloors').min=['guard','canteen','parking'].includes(o.kind)?1:2;$('editFloors').value=o.floors;$('editWindows').value=o.windows;$('editMaterial').value=o.material;$('editColor').value=o.color||(o.material==='concrete'?'#9ba6a8':o.material==='smooth'?'#d1c8b6':o.material==='brick'?'#965743':null)||({one:'#aa6c55',two:'#a7624a',three:'#bf925e',four:'#ad6e5d',generic:'#a65f4c'}[o.kind]||'#a65f4c');
- $('originalColor').disabled=!o.color;refreshSelectedLabels();drawEditorMap();stateStatus()
-}
-function selectObject(id){if(layout.some(o=>o.id===id)){selectedId=id;fillEditor()}}
-function commit(){rebuildScene();fillEditor();stateStatus()}
-function editProperty(key,newValue){let o=getSelected();if(!o||o[key]===newValue)return;remember();o[key]=newValue;commit()}
-function beginEditor(){enter();editing=true;overview=true;night=false;$('light').textContent='☀ Day';$('light').classList.remove('active');keys={};drag=false;$('hud').classList.add('editing');$('builder').classList.remove('hidden');$('editToggle').classList.add('active');$('editToggle').textContent='Play mode';$('overview').classList.add('active');$('overview').textContent='Rotate view';$('overview').title='Rotate the 3D overview';$('hint').textContent='Drag the map to place objects · Drag scene to orbit';if(document.pointerLockElement)document.exitPointerLock();fillEditor();lastRender=''}
-function closeEditor(){editing=false;$('hud').classList.remove('editing');$('builder').classList.add('hidden');$('editToggle').classList.remove('active');$('editToggle').textContent='Edit campus';$('overview').classList.remove('active');$('overview').textContent='Overview';$('overview').title="Toggle bird's-eye view";overview=false;keys={};let o=getSelected(),dest=land.find(a=>a.id===o?.id)||land.find(a=>a.desc==='gate');go(dest);refreshSelectedLabels();canvas.focus()}
-$('editToggle').onclick=()=>editing?closeEditor():beginEditor();$('closeEditor').onclick=closeEditor;
-$('objectSelect').onchange=e=>selectObject(e.target.value);
-$('editName').onchange=e=>{let name=e.target.value.trim().slice(0,45);if(name)editProperty('name',name);else fillEditor()};
-for(let [id,key,min,max] of [['editX','x',west,176],['editZ','z',west,176],['editFloors','floors',2,8]])$(id).onchange=e=>editProperty(key,Math.round(limit(e.target.value,key==='floors'&&['guard','canteen'].includes(getSelected()?.kind)?1:min,max,getSelected()?.[key]||min)));
-for(let field of ['Rotation','Width','Depth','Height']){let key=field.toLowerCase(),el=$('edit'+field);el.oninput=()=>{sizeOutput(field)};el.onchange=()=>editProperty(key,Number(el.value))}
-$('editWindows').onchange=e=>editProperty('windows',e.target.value);$('editMaterial').onchange=e=>editProperty('material',e.target.value);$('editColor').onchange=e=>editProperty('color',e.target.value);$('originalColor').onclick=()=>editProperty('color',null);
-function addObject(kind){if(layout.length>=60){stateStatus('Up to 60 objects are supported. Delete one to add another.');return}remember();let n=layout.filter(o=>o.kind===kind).length+1,name=kind==='lamp'?'Street Lamp '+n:kind==='steelGate'?'Steel Gate '+n:kind==='wall'?'Brick Wall '+n:kind==='generic'?'New Building '+n:kind==='tree'?'Tree '+n:'Road '+n;
- let pt=availablePlot();
- let o={id:'obj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),name,kind,x:pt[0],z:pt[1],rotation:0,width:100,depth:100,height:100,floors:3,windows:'standard',material:'original',color:null};if(kind==='steelGate')Object.assign(o,{width:6,height:2.4,depth:.3,open:false});if(kind==='wall')Object.assign(o,{width:20,height:2.4,depth:.4,color:'#965743',material:'brick'});layout.push(o);selectedId=o.id;commit();stateStatus(name+' added. Drag it to position.')}
-if($('addLamp'))$('addLamp').onclick=()=>addObject('lamp');
-if($('addSteelGate'))$('addSteelGate').onclick=()=>addObject('steelGate');
-if($('gateState'))$('gateState').onclick=()=>{let o=getSelected();if(o?.kind==='steelGate')editProperty('open',!o.open)};
-const wallButton=$('addWall')||document.createElement('button');wallButton.id='addWall';wallButton.textContent='+ Brick wall';
-wallButton.onclick=()=>{addObject('wall');$('editorMap').parentElement.scrollTop=0};
-if(!wallButton.parentElement){$('closeEditor').before(wallButton);wallButton.style.cssText='background:#c7f48b;color:#173125;font-size:13px;font-weight:700;padding:0 10px'}
-$('addBuilding').onclick=()=>addObject('generic');$('addTree').onclick=()=>addObject('tree');$('addRoad').onclick=()=>addObject('road');
-$('deleteObject').onclick=()=>{if(layout.length<2)return;let idx=layout.findIndex(a=>a.id===selectedId);if(idx<0)return;remember();layout.splice(idx,1);selectedId=layout[Math.min(idx,layout.length-1)]?.id;commit()};
-$('undoEdit').onclick=()=>{if(!history.length)return;layout=history.pop();if(!getSelected())selectedId=layout[0]?.id;commit();stateStatus('Last change undone.')};
-$('resetLayout').onclick=()=>{if(!confirm('Restore the published layout for this version? You can undo this before leaving the editor.'))return;remember();layout=copy(defaultLayout);selectedId=layout[0].id;commit();stateStatus('Published layout restored. Save to keep it.')};
-$('exportLayout').onclick=()=>{let blob=new Blob([JSON.stringify(layout,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=legacyMode?'akgec-campus-layout.json':'campus-map-layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);stateStatus('Layout exported as JSON.')};
-$('importLayout').onclick=()=>$('layoutFile').click();
-$('layoutFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>25000000)throw Error('Too large');let next=cleanLayout(JSON.parse(await f.text()));if(!next||!next.length)throw Error('Invalid layout');remember();layout=next;selectedId=layout[0].id;commit();stateStatus('Layout imported. Save to keep it.')}catch(_){stateStatus('Could not import: choose a valid campus layout JSON.')}e.target.value=''};
-$('saveLayout').onclick=async()=>{let b=$('saveLayout'),text=JSON.stringify(layout);b.disabled=true;b.textContent='Saving…';try{try{await layoutDB('readwrite',text)}catch(_){localStorage.setItem(STORE,text)}savedJSON=text;try{localStorage.setItem(STORE+'-expanded','1')}catch{}stateStatus('✓ Saved in this browser.');toast('Campus layout saved')}catch(e){stateStatus('Could not save: browser storage is full or unavailable. Export JSON to keep a copy.')}finally{b.disabled=false;b.textContent='Save layout'}};
-function mapWorld(e){let r=editorMap.getBoundingClientRect();return {x:unx((e.clientX-r.left)/r.width*ew),z:unz((e.clientY-r.top)/r.height*eh)}}
-editorMap.addEventListener('pointerdown',e=>{if(!editing)return;e.preventDefault();let p=mapWorld(e),found=[...layout].reverse().find(o=>inside(selectedShape(o),p.x,p.z,linear(o)?4:2));if(found){selectObject(found.id);mapDrag={id:found.id,dx:found.x-p.x,dz:found.z-p.z,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId)}else if(getSelected()){let o=getSelected();mapDrag={id:o.id,dx:0,dz:0,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId);o.x=limit(Math.round(p.x),west,176,0);o.z=limit(Math.round(p.z),west,176,0);mapDrag.moved=true;drawEditorMap()}});
-editorMap.addEventListener('pointermove',e=>{if(!mapDrag)return;let p=mapWorld(e),o=layout.find(o=>o.id===mapDrag.id);if(!o)return;let x=limit(Math.round(p.x+mapDrag.dx),west,176,0),z=limit(Math.round(p.z+mapDrag.dz),west,176,0);if(x===o.x&&z===o.z)return;o.x=x;o.z=z;mapDrag.moved=true;$('editX').value=x;$('editZ').value=z;drawEditorMap()});
-function finishDrag(){if(!mapDrag)return;let d=mapDrag;mapDrag=null;if(d.moved){remember(d.snapshot);commit();stateStatus('Object moved. Save to keep this layout.')}}
-editorMap.addEventListener('pointerup',finishDrag);editorMap.addEventListener('pointercancel',finishDrag);editorMap.addEventListener('lostpointercapture',finishDrag);
-// Escape leaves the editor without discarding unsaved in-session work.
-document.addEventListener('keydown',e=>{if(editing&&e.key==='Escape'&&!photoDialogOpen){e.preventDefault();closeEditor()}});
-
-// Photo-import wizard. Everything is processed locally, never uploaded to a server.
-let photoDialogOpen=false,photoDraft=null,photoCurrent='front',photoEditId=null,cropBounds=null,cropDrag=null,photoPending=0,photoSession=0;
-const cropCanvas=$('cropCanvas'), cropCtx=cropCanvas.getContext('2d'),cw=660,ch=426;
-const sideTitle={front:'Front',back:'Back',left:'Left side',right:'Right side',roof:'Roof'};
-function imageFromURL(src){return new Promise((resolve,reject)=>{let img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Image could not be decoded'));img.src=src})}
-function currentPhoto(){return photoDraft?.[photoCurrent]||null}
-function photoStatus(message){$('photoStatus').textContent=message}
-function drawCrop(){
- cropCtx.clearRect(0,0,cw,ch);cropCtx.fillStyle='#0d201c';cropCtx.fillRect(0,0,cw,ch);let q=currentPhoto();cropBounds=null;
- $('photoEmpty').classList.toggle('hidden',!!q?.img);$('emptySide').textContent='Upload '+(photoCurrent==='roof'?'roof photograph':sideTitle[photoCurrent].toLowerCase()+' façade');
- if(!q?.img)return;let iw=q.img.naturalWidth,ih=q.img.naturalHeight,scale=Math.min(cw/iw,ch/ih),w=iw*scale,h=ih*scale,x=(cw-w)/2,y=(ch-h)/2;cropBounds={x,y,w,h};
- cropCtx.drawImage(q.img,x,y,w,h);let r=q.crop,rx=x+r.x*w,ry=y+r.y*h,rw=r.w*w,rh=r.h*h;
- cropCtx.fillStyle='#071a16ae';cropCtx.fillRect(x,y,w,ry-y);cropCtx.fillRect(x,ry+rh,w,y+h-ry-rh);cropCtx.fillRect(x,ry,rx-x,rh);cropCtx.fillRect(rx+rw,ry,x+w-rx-rw,rh);
- cropCtx.strokeStyle='#ceff8c';cropCtx.lineWidth=2.2;cropCtx.strokeRect(rx,ry,rw,rh);
- cropCtx.fillStyle='#d8ffb4';for(let xx of [rx,rx+rw])for(let yy of [ry,ry+rh])cropCtx.fillRect(xx-4,yy-4,8,8);
- // A small contrasting crop label helps the user distinguish selected pixels.
- cropCtx.font='bold 12px system-ui';let label='SELECTED FAÇADE';let tw=cropCtx.measureText(label).width+14;let lx=rx+7,ly=Math.max(5,ry+7);cropCtx.fillStyle='#102d23e8';cropCtx.fillRect(lx,ly,tw,21);cropCtx.fillStyle='#d8ffb4';cropCtx.fillText(label,lx+7,ly+14)
-}
-function updatePhotoUI(){
- if(!photoDialogOpen)return;let tabs=$('photoTabs');tabs.replaceChildren();for(let side of photoSides){let b=document.createElement('button');b.type='button';b.className='photo-tab'+(side===photoCurrent?' active':'');b.setAttribute('aria-pressed',side===photoCurrent?'true':'false');b.setAttribute('aria-label',sideTitle[side]+(photoDraft?.[side]?' photo supplied':' photo'));b.textContent=sideTitle[side];if(photoDraft?.[side]){let mark=document.createElement('span');mark.className='check';mark.textContent=' ✓';b.append(mark)}b.onclick=()=>{photoCurrent=side;cropDrag=null;updatePhotoUI()};tabs.append(b)}
- let q=currentPhoto();$('resetCrop').disabled=!q;$('removePhoto').disabled=!q;$('photoCount').textContent=Object.keys(photoDraft||{}).length+' of 5 sides supplied. '+(photoDraft?.front?'Ready to create a photo-textured model.':'Front required.');
- $('confirmPhoto').disabled=!photoDraft?.front||photoPending>0;$('confirmPhoto').textContent=photoEditId?'Apply photo changes':'Add building to campus';drawCrop()
-}
-async function openPhotoDialog(obj=null){
- photoSession++;let token=photoSession;photoDialogOpen=true;photoDraft={};photoCurrent='front';photoEditId=obj?.id||null;cropDrag=null;photoPending=0;
- $('photoTitle').textContent=obj?'Edit building photographs':'Import building from photos';$('photoName').value=obj?.name||'Photo Building '+(layout.filter(o=>o.kind==='photo').length+1);
- let p=obj?.photo||{width:24,depth:16,height:12,faces:{}};$('photoWidth').value=p.width;$('photoDepth').value=p.depth;$('photoHeight').value=p.height;
- $('photoDialog').classList.remove('hidden');photoStatus('Your photos stay in this browser and your exported layout.');updatePhotoUI();$('photoName').focus();
- if(obj){let entries=Object.entries(p.faces||{});photoPending=entries.length;updatePhotoUI();for(let [side,data] of entries){try{let img=await imageFromURL(data);if(!photoDialogOpen||token!==photoSession)return;photoDraft[side]={img,encoded:data,crop:{x:0,y:0,w:1,h:1}}}catch(_){photoStatus('A saved side could not be decoded. You can replace it.')}finally{if(token===photoSession){photoPending=Math.max(0,photoPending-1);updatePhotoUI()}}}}
-}
-function closePhotoDialog(){photoDialogOpen=false;photoSession++;photoDraft=null;photoPending=0;cropDrag=null;$('photoDialog').classList.add('hidden');$('photoFile').value='';$('addPhoto').focus()}
-$('addPhoto').onclick=()=>{if(layout.length>=60){stateStatus('The campus supports up to 60 objects. Delete one before adding another.');return}openPhotoDialog()};
-$('editPhotos').onclick=()=>{let o=getSelected();if(o?.kind==='photo')openPhotoDialog(o)};
-$('closePhoto').onclick=closePhotoDialog;
-$('photoDialog').addEventListener('pointerdown',e=>{if(e.target===$('photoDialog'))closePhotoDialog()});
-document.addEventListener('keydown',e=>{if(photoDialogOpen&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closePhotoDialog()}},true);
-$('uploadPhoto').onclick=()=>$('photoFile').click();
-async function handlePhotoFile(file){
- if(!file||!photoDialogOpen)return;
- if(file.size>30000000){photoStatus('Please choose an image smaller than 30 MB.');return}
- if(!file.type.startsWith('image/')||/svg/i.test(file.type)){photoStatus('Choose a JPG, PNG, WebP or another supported photograph.');return}
- let side=photoCurrent,token=photoSession;photoPending++;photoStatus('Reading '+sideTitle[side].toLowerCase()+' photo…');updatePhotoUI();let url=URL.createObjectURL(file);
- try{
-   let original=await imageFromURL(url),iw=original.naturalWidth,ih=original.naturalHeight;if(!iw||!ih)throw Error('Empty image');
-   // Restrict the working image size so very large phone photos behave well.
-   let ratio=Math.min(1,1600/Math.max(iw,ih)),scratch=document.createElement('canvas');scratch.width=Math.round(iw*ratio);scratch.height=Math.round(ih*ratio);let c=scratch.getContext('2d');c.fillStyle='#e8dfd1';c.fillRect(0,0,scratch.width,scratch.height);c.drawImage(original,0,0,scratch.width,scratch.height);
-   let img=await imageFromURL(scratch.toDataURL('image/jpeg',.92));if(!photoDialogOpen||token!==photoSession)return;
-   photoDraft[side]={img,crop:{x:0,y:0,w:1,h:1}};photoStatus(sideTitle[side]+' photo ready. Drag around the façade to crop it.');
- }catch(e){if(token===photoSession)photoStatus('Could not read that photo. Try a JPG, PNG or WebP file.')}
- finally{URL.revokeObjectURL(url);if(token===photoSession){photoPending=Math.max(0,photoPending-1);updatePhotoUI()}}
-}
-$('photoFile').onchange=e=>{let f=e.target.files[0];e.target.value='';handlePhotoFile(f)};
-$('photoStage').addEventListener('dragover',e=>{e.preventDefault();$('photoStage').style.borderColor='#ceff8c'});
-$('photoStage').addEventListener('dragleave',()=>$('photoStage').style.borderColor='');
-$('photoStage').addEventListener('drop',e=>{e.preventDefault();$('photoStage').style.borderColor='';handlePhotoFile(e.dataTransfer.files[0])});
-function cropPoint(e){let rect=cropCanvas.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*cw,y=(e.clientY-rect.top)/rect.height*ch,b=cropBounds;return {x:clamp((x-b.x)/b.w,0,1),y:clamp((y-b.y)/b.h,0,1)}}
-cropCanvas.addEventListener('pointerdown',e=>{e.preventDefault();let q=currentPhoto();if(!q||!cropBounds){$('photoFile').click();return}
- let pt=cropPoint(e);cropDrag={start:pt,old:{...q.crop},side:photoCurrent,moved:false};cropCanvas.setPointerCapture(e.pointerId)
-});
-cropCanvas.addEventListener('pointermove',e=>{if(!cropDrag||cropDrag.side!==photoCurrent||!cropBounds)return;let p=cropPoint(e),s=cropDrag.start,q=currentPhoto(),w=Math.abs(p.x-s.x),h=Math.abs(p.y-s.y);if(w<.01||h<.01)return;cropDrag.moved=true;q.crop={x:Math.min(s.x,p.x),y:Math.min(s.y,p.y),w,h};drawCrop()});
-function finishCrop(){if(!cropDrag)return;let old=cropDrag,q=currentPhoto();cropDrag=null;if(!old.moved||q.crop.w<.035||q.crop.h<.035){q.crop=old.old;drawCrop();return}photoStatus(sideTitle[photoCurrent]+' cropped. Change sides or add the building.')}
-cropCanvas.addEventListener('pointerup',finishCrop);cropCanvas.addEventListener('pointercancel',finishCrop);cropCanvas.addEventListener('lostpointercapture',finishCrop);
-$('resetCrop').onclick=()=>{let q=currentPhoto();if(q){q.crop={x:0,y:0,w:1,h:1};drawCrop();photoStatus('Full photo selected.')}};
-$('removePhoto').onclick=()=>{if(photoDraft){delete photoDraft[photoCurrent];updatePhotoUI();photoStatus(sideTitle[photoCurrent]+' photo removed.')}};
-function encodeCrop(q){
- let img=q.img,r=q.crop;if(q.encoded&&r.x===0&&r.y===0&&r.w===1&&r.h===1)return q.encoded;let w=Math.max(1,Math.round(img.naturalWidth*r.w)),h=Math.max(1,Math.round(img.naturalHeight*r.h)),ratio=Math.min(1,1200/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*ratio));c.height=Math.max(1,Math.round(h*ratio));let cx=c.getContext('2d');cx.fillStyle='#d1c6b5';cx.fillRect(0,0,c.width,c.height);cx.drawImage(img,Math.round(r.x*img.naturalWidth),Math.round(r.y*img.naturalHeight),w,h,0,0,c.width,c.height);
- let quality=.88,out=c.toDataURL('image/jpeg',quality);while(out.length>320000&&quality>.45){quality-=.09;out=c.toDataURL('image/jpeg',quality)}if(out.length>500000){let reduced=document.createElement('canvas');reduced.width=Math.max(1,Math.round(c.width*.65));reduced.height=Math.max(1,Math.round(c.height*.65));reduced.getContext('2d').drawImage(c,0,0,reduced.width,reduced.height);out=reduced.toDataURL('image/jpeg',.72)}return out
-}
-$('confirmPhoto').onclick=()=>{
- if(!photoDraft?.front||photoPending)return;let name=$('photoName').value.trim().slice(0,45)||'Photo Building';let w=Number($('photoWidth').value),d=Number($('photoDepth').value),h=Number($('photoHeight').value);
- if(!Number.isFinite(w)||!Number.isFinite(d)||!Number.isFinite(h)||w<4||w>70||d<4||d>55||h<3||h>45){photoStatus('Enter width 4–70 m, depth 4–55 m and height 3–45 m.');return}
- try{let textures={};for(let side of photoSides)if(photoDraft[side])textures[side]=encodeCrop(photoDraft[side]);let data=cleanPhoto({width:w,depth:d,height:h,faces:textures});if(!data.faces.front)throw Error('Missing front texture');remember();
-  let target=layout.find(o=>o.id===photoEditId);if(target){target.photo=data;target.name=name;selectedId=target.id}
-  else{if(layout.length>=60)throw Error('Campus full');let pt=availablePlot();let o={id:'photo-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),name,kind:'photo',x:pt[0],z:pt[1],rotation:0,width:100,depth:100,height:100,floors:3,windows:'standard',material:'original',color:null,photo:data};layout.push(o);selectedId=o.id;}
-  closePhotoDialog();commit();stateStatus(name+' placed. Drag it on the map, then Save layout.');toast('Photo building ready');
- }catch(e){photoStatus('The building could not be added. Try a smaller photo or reduce the number of objects.')}
-};
-
-function rebuildScene(){
- generateScene();
- if(soft){groundFaces=faces.filter(f=>f.ground).sort((a,b)=>a.y-b.y);solidFaces=faces.filter(f=>!f.ground)}else{for(let [key,arr] of [['p',V],['c',C]]){gl.bindBuffer(gl.ARRAY_BUFFER,buffers[key]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW)}count=V.length/3;V.length=C.length=0}
- sceneVersion++;lastRender='';lastLoc='';refreshLabels();updateDirectory();drawMap();drawEditorMap();refreshSelectedLabels();
 }
 function animate(t){let dt=Math.min(.12,(t-frameTime)/1000||0);frameTime=t;resize();
 if(!overview){if(keys.arrowleft)yaw-=dt*1.6;if(keys.arrowright)yaw+=dt*1.6;if(keys.arrowup)pitch=clamp(pitch+dt*1.2,-1.15,1.1);if(keys.arrowdown)pitch=clamp(pitch-dt*1.2,-1.15,1.1);
