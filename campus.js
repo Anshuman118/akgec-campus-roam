@@ -26,10 +26,11 @@ let defaultLayout=[
 const copy=o=>JSON.parse(JSON.stringify(o));
 const limit=(n,a,b,def)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):def;
 const gardenSize={'garden-west':[20,24],'garden-east':[25,20],'garden-csit':[60,54]};
-const kinds=['wall','parking','canteen','mechanical','hostel','arc','guard','library','csit','one','two','three','four','generic','photo','tree','road','gate','tall','admin','garden'];const isBuilding=o=>!!o&&!['wall','tree','road','gate','garden','parking'].includes(o.kind);
+const linear=o=>o?.kind==='wall'||o?.kind==='steelGate';
+const kinds=['steelGate','wall','parking','canteen','mechanical','hostel','arc','guard','library','csit','one','two','three','four','generic','photo','tree','road','gate','tall','admin','garden'];const isBuilding=o=>!!o&&!['steelGate','wall','tree','road','gate','garden','parking'].includes(o.kind);
 const photoSides=['front','back','left','right','roof'];
 function cleanPhoto(p){let sideData={};for(let side of photoSides){let data=p?.faces?.[side];if(typeof data==='string'&&data.length<=500000&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(data))sideData[side]=data}return {width:limit(p?.width,4,70,24),depth:limit(p?.depth,4,55,16),height:limit(p?.height,3,45,12),faces:sideData}}
-function cleanLayout(list){if(!Array.isArray(list)||list.length>60||!list.length)return null;const seen=new Set();return list.filter(o=>o&&kinds.includes(o.kind)&&typeof o.id==='string'&&!seen.has(o.id)&&(seen.add(o.id),true)).map(o=>({id:o.id.slice(0,60), name:String(o.name||'Object').slice(0,45),kind:o.kind,x:limit(o.x,west,176,0),z:limit(o.z,west,176,0),rotation:limit(o.rotation,0,359,0),width:o.kind==='wall'?limit(o.width,1,100,20):limit(o.width,45,170,100),depth:o.kind==='wall'?limit(o.depth,.2,1.5,.4):limit(o.depth,45,220,100),height:o.kind==='wall'?limit(o.height,.5,6,2.4):limit(o.height,55,150,100),floors:Math.round(limit(o.floors,['guard','canteen','parking'].includes(o.kind)?1:2,8,3)),windows:['standard','fewer','more','none'].includes(o.windows)?o.windows:'standard',material:['original','brick','smooth','concrete'].includes(o.material)?o.material:'original',color:typeof o.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)?o.color:null,...(o.kind==='photo'?{photo:cleanPhoto(o.photo)}:{})}));}
+function cleanLayout(list){if(!Array.isArray(list)||list.length>60||!list.length)return null;const seen=new Set();return list.filter(o=>o&&kinds.includes(o.kind)&&typeof o.id==='string'&&!seen.has(o.id)&&(seen.add(o.id),true)).map(o=>({id:o.id.slice(0,60), name:String(o.name||'Object').slice(0,45),kind:o.kind,x:limit(o.x,west,176,0),z:limit(o.z,west,176,0),rotation:limit(o.rotation,0,359,0),...(o.kind==='steelGate'?{open:o.open===true}:{}),width:o.kind==='steelGate'?limit(o.width,2,24,6):linear(o)?limit(o.width,1,100,20):limit(o.width,45,170,100),depth:linear(o)?limit(o.depth,.2,1.5,.4):limit(o.depth,45,220,100),height:linear(o)?limit(o.height,.5,6,2.4):limit(o.height,55,150,100),floors:Math.round(limit(o.floors,['guard','canteen','parking'].includes(o.kind)?1:2,8,3)),windows:['standard','fewer','more','none'].includes(o.windows)?o.windows:'standard',material:['original','brick','smooth','concrete'].includes(o.material)?o.material:'original',color:typeof o.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)?o.color:null,...(o.kind==='photo'?{photo:cleanPhoto(o.photo)}:{})}));}
 // The published default is independently editable; local saved layouts are personal.
 try {const res=await fetch(legacyMode?'./campus-layout.json':'./campus-map-layout.json',{cache:'no-cache'});if(res.ok){const published=cleanLayout(await res.json());if(published?.length)defaultLayout=published}}catch(_){}
 if(!legacyMode&&defaultLayout[0]?.x===0&&defaultLayout[0]?.z===90)defaultLayout=[{"id":"gate","name":"Main Entrance","kind":"gate","x":-164.527,"z":-91.216,"rotation":145,"floors":2,"width":48,"depth":58,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"guard","name":"Guard Room","kind":"guard","x":-139.865,"z":-85.473,"rotation":66,"floors":1,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"admin","name":"Administration Block","kind":"admin","x":-90.541,"z":-43.919,"rotation":145,"floors":3,"width":82,"depth":140,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"library","name":"Central Library","kind":"library","x":-62.838,"z":0,"rotation":53,"floors":4,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"lecture","name":"Lecture Theatres","kind":"arc","x":8.108,"z":21.284,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":"#965743"},{"id":"garden-west","name":"Library Garden","kind":"garden","x":-33.784,"z":-13.851,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden-east","name":"Triangle Garden","kind":"garden","x":-8.446,"z":-2.703,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"garden-csit","name":"CS-IT Garden","kind":"garden","x":80.068,"z":44.257,"rotation":0,"floors":2,"width":100,"depth":100,"height":100,"windows":"standard","material":"original","color":null},{"id":"csit","name":"CS-IT Block","kind":"csit","x":125,"z":94.595,"rotation":9,"floors":6,"width":100,"depth":100,"height":150,"windows":"standard","material":"brick","color":"#965743"},{"id":"parking","kind":"parking","name":"Main Gate Parking","x":-178.041,"z":-91.89,"rotation":324,"floors":1,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":null},{"id":"canteen","kind":"canteen","name":"Canteen","x":-48.649,"z":-62.162,"rotation":282,"floors":1,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":"#965743"},{"id":"mechanical","kind":"mechanical","name":"Mechanical Block","x":6.419,"z":-24.324,"rotation":41,"floors":3,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":"#965743"},{"id":"hostel","kind":"hostel","name":"Girls’ Hostel","x":103.041,"z":-35.473,"rotation":118,"floors":4,"width":100,"height":100,"depth":100,"windows":"standard","material":"original","color":"#965743"}];
@@ -474,8 +475,26 @@ function markedBuilding(o){
   box(0,3.9,13,9,.36,1.9,'e2d4be')
  }
 }
+function steelGate(o){
+ const w=o.width,h=o.height,d=o.depth,p=Math.min(.32,d),leaf=w/2-p-.05;
+ activeSpec={...o,width:100,height:100,depth:100};
+ for(const side of [-1,1]){
+  const x=side*(w-p)/2;
+  box(x,0,0,p,h,d,'41515d');box(x,h-.1,0,p+.08,.1,d+.08,'a7b7bd');
+  const cx=side*(leaf/2+.025+(o.open?leaf:0));
+  for(const y of [.08,h*.43,h-.19])box(cx,y,0,leaf,.085,.13,'495964');
+  for(const end of [-1,1])box(cx+end*(leaf/2-.04),.06,0,.08,h-.16,.14,'35424c');
+  const n=Math.ceil(leaf/.2);
+  for(let j=1;j<n;j++)box(cx+leaf*(j/n-.5),.1,0,.042,h-.23,.055,'899ca7');
+  box(cx-side*(leaf/2-.12),h*.48,.09,.065,.23,.06,'c5d0d5');
+  if(o.open){const a=o.rotation*Math.PI/180,offset=side*(w/2+leaf/2-p/2);colliders.push({x:o.x+offset*Math.cos(a),z:o.z+offset*Math.sin(a),w:leaf+p+.05,d,angle:a})}
+ }
+ if(!o.open)colliders.push({x:o.x,z:o.z,w,d,angle:o.rotation*Math.PI/180});
+ activeSpec=null
+}
 function emitObject(o){
- if(o.kind==='wall'){
+ if(o.kind==='steelGate'){steelGate(o);return}
+ if(linear(o)){
   // Use physical dimensions so that brick courses retain their scale when resized.
   const {width:w,depth:d,height:h}=o,angle=o.rotation*Math.PI/180;
   activeSpec={...o,width:100,depth:100,height:100,color:'#965743',material:'brick'};
@@ -625,7 +644,7 @@ function drawMap(){
  for(let z of GRID_LINES){ctx.beginPath();ctx.moveTo(mx(-180),mz(z));ctx.lineTo(mx(180),mz(z));ctx.stroke()}
  ctx.setLineDash([]);ctx.strokeStyle='#b2c99a';ctx.lineWidth=1.3;ctx.strokeRect(mx(-120),mz(-120),240*scaleX,240*scaleZ);
  for(let o of roads){ctx.fillStyle=o.type==='road'?'#929a94':'#6d8170';mapRect(o.x,o.z,o.w,o.d,o.angle||0)}
- for(let wall of layout)if(wall.kind==='wall'){ctx.fillStyle='#ffb695';mapRect(wall.x,wall.z,wall.width,Math.max(3,wall.depth),wall.rotation*Math.PI/180)}
+ for(let wall of layout)if(linear(wall)){ctx.fillStyle=wall.kind==='steelGate'?'#b9d9ed':'#ffb695';mapRect(wall.x,wall.z,wall.width,Math.max(3,wall.depth),wall.rotation*Math.PI/180)}
  for(let o of land){ctx.fillStyle=o.desc==='parking'?'#aeb6bf':o.desc==='garden'?'#84ad61':o.desc==='gate'?'#dfcaab':visited.has(o.name)?'#afca90':'#c78768';if(o.outline){ctx.save();ctx.translate(mx(o.x),mz(o.z));ctx.scale(scaleX,scaleZ);ctx.rotate(o.angle||0);plotShape(ctx,o,layout.find(a=>a.id===o.id));ctx.restore()}else mapRect(o.x,o.z,o.w,o.d,o.angle||0);ctx.fillStyle='#26372b';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(o.grid||'',mx(o.x),mz(o.z)+3)}
  for(let [x,z,s] of greenery){ctx.fillStyle='#23452e';ctx.beginPath();ctx.arc(mx(x),mz(z),1.3*s,0,Math.PI*2);ctx.fill()}
  ctx.fillStyle='#cfe0b7';ctx.font='bold 9px system-ui';ctx.textAlign='left';
@@ -690,7 +709,7 @@ const editorMap=$('editorMap'), ec=editorMap.getContext('2d'),ew=310,eh=310;
 const ex=x=>(x-left)/span*ew,ez=z=>(z+186)/390*eh,unx=x=>x/ew*span+left,unz=z=>z/eh*390-186;
 const footprint={parking:[128,15],hostel:[38,23],mechanical:[56,21],canteen:[20,25],guard:[15,12],arc:[56,35],library:[32,22],csit:[73,47],gate:[86,16],tall:[86,27],admin:[45,31],garden:[46,46],one:[42,19],two:[46,28],three:[36,24],four:[43,22],generic:[23,15],tree:[5,5],road:[8,28]};
 function getSelected(){return layout.find(o=>o.id===selectedId)}
-function selectedShape(o){if(o.kind==='wall')return {x:o.x,z:o.z,w:o.width,d:o.depth,angle:o.rotation*Math.PI/180};let sz=gardenSize[o.id]||(o.kind==='photo'?[o.photo.width,o.photo.depth]:footprint[o.kind]||footprint.generic);return {x:o.x,z:o.z,w:sz[0]*o.width/100,d:sz[1]*o.depth/100,angle:o.rotation*Math.PI/180}}
+function selectedShape(o){if(linear(o))return {x:o.x,z:o.z,w:o.width,d:o.depth,angle:o.rotation*Math.PI/180};let sz=gardenSize[o.id]||(o.kind==='photo'?[o.photo.width,o.photo.depth]:footprint[o.kind]||footprint.generic);return {x:o.x,z:o.z,w:sz[0]*o.width/100,d:sz[1]*o.depth/100,angle:o.rotation*Math.PI/180}}
 function dirty(){return JSON.stringify(layout)!==savedJSON}
 function stateStatus(msg){$('editStatus').textContent=msg|| (dirty()?'Unsaved changes · Save to keep this layout.':'Layout saved in this browser.');$('undoEdit').disabled=!history.length;$('deleteObject').disabled=!getSelected()||layout.length<2;}
 function remember(snapshot=copy(layout)){history.push(snapshot);if(history.length>24)history.shift();stateStatus()}
@@ -705,7 +724,7 @@ function drawEditorMap(){if(!editing)return;
    ec.save();ec.translate(ex(s.x),ez(s.z));ec.scale(ew/span,eh/390);ec.rotate(s.angle);
    ec.fillStyle=sel?'#ccf58b':o.kind==='tree'||o.kind==='garden'?'#82ad60':['road','parking'].includes(o.kind)?'#a4a89b':o.kind==='gate'?'#ddc5a1':o.color||'#c78769';
    ec.strokeStyle=sel?'#ecffc7':'#243e31';ec.lineWidth=sel?1.2:.65;
-   if(o.kind==='wall'){ec.fillStyle=sel?'#ceff81':'#ffb695';ec.fillRect(-s.w/2,-1.8,s.w,3.6)}else if(plotShape(ec,land.find(a=>a.id===o.id),o)){ec.stroke()}else if(o.kind==='tree'){ec.beginPath();ec.ellipse(0,0,s.w/2,s.d/2,0,0,Math.PI*2);ec.fill();ec.stroke()}else{ec.fillRect(-s.w/2,-s.d/2,s.w,s.d);ec.strokeRect(-s.w/2,-s.d/2,s.w,s.d)}
+   if(linear(o)){ec.fillStyle=sel?'#ceff81':o.kind==='steelGate'?'#b9d9ed':'#ffb695';ec.fillRect(-s.w/2,-1.8,s.w,3.6)}else if(plotShape(ec,land.find(a=>a.id===o.id),o)){ec.stroke()}else if(o.kind==='tree'){ec.beginPath();ec.ellipse(0,0,s.w/2,s.d/2,0,0,Math.PI*2);ec.fill();ec.stroke()}else{ec.fillRect(-s.w/2,-s.d/2,s.w,s.d);ec.strokeRect(-s.w/2,-s.d/2,s.w,s.d)}
    if(sel){ec.strokeStyle='#d9ff9e';ec.setLineDash([1.5,2]);ec.strokeRect(-s.w/2-2,-s.d/2-2,s.w+4,s.d+4);ec.setLineDash([])}
    ec.restore();if(isBuilding(o)||o.kind==='parking'||o.kind==='garden'||o.kind==='gate'){ec.fillStyle=sel?'#193323':'#223b2f';ec.font='bold 9px system-ui';ec.textAlign='center';ec.fillText(({gate:'Gate',tall:'6-storey',admin:'Admin',two:'Pillars',garden:'Garden'}[o.kind]||o.name),ex(o.x),ez(o.z)+3,Math.max(10,s.w*ew/span-3))}
  }
@@ -720,7 +739,7 @@ const sizeControls={
  Depth:['Depth',45,220,5,'Thickness',.2,1.5,.1],
  Height:['Height',55,150,5,'Height',.5,6,.1]
 };
-function sizeOutput(field){const el=$('edit'+field);$('out'+field).textContent=el.value+(field==='Rotation'?'°':getSelected()?.kind==='wall'?' m':'%')}
+function sizeOutput(field){const el=$('edit'+field);$('out'+field).textContent=el.value+(field==='Rotation'?'°':linear(getSelected())?' m':'%')}
 function configureSizes(wall){
  for(const [field,settings] of Object.entries(sizeControls)){
   const [label,min,max,step]=settings.slice(wall?4:0),input=$('edit'+field);
@@ -731,7 +750,10 @@ function configureSizes(wall){
 }
 function fillEditor(){
  let select=$('objectSelect');select.replaceChildren();for(let o of layout){let opt=document.createElement('option');opt.value=o.id;opt.textContent=(isBuilding(o)?'▦ ':o.kind==='tree'?'♣ ':o.kind==='garden'?'♧ ':o.kind==='gate'?'▥ ':'▰ ')+o.name;select.append(opt)}let o=getSelected();if(!o){selectedId=layout[0]?.id;o=getSelected()}if(!o)return;select.value=o.id;plotSelect.value='';plotSelect.options[0].textContent='Current: '+gridSpan(o.x,o.z,selectedShape(o).w,selectedShape(o).d);
- configureSizes(o.kind==='wall');$('editName').value=o.name;$('editX').min=west;$('editX').value=Math.round(o.x);$('editZ').value=Math.round(o.z);$('editRotation').value=o.rotation;$('editWidth').value=o.width;$('editDepth').value=o.depth;$('editHeight').value=o.height;
+ configureSizes(linear(o));
+ if(o.kind==='steelGate'){$('editWidth').min=2;$('editWidth').max=24;$('outWidth').parentNode.firstChild.nodeValue='Width '}
+ if($('gateState')){$('gateState').classList.toggle('hidden',o.kind!=='steelGate');$('gateState').textContent=o.open?'Close gate':'Open gate'}
+ $('editName').value=o.name;$('editX').min=west;$('editX').value=Math.round(o.x);$('editZ').value=Math.round(o.z);$('editRotation').value=o.rotation;$('editWidth').value=o.width;$('editDepth').value=o.depth;$('editHeight').value=o.height;
  for(let field of ['Rotation','Width','Depth','Height'])sizeOutput(field);
  $('editHeight').disabled=o.kind==='road';$('buildingOptions').classList.toggle('hidden',!isBuilding(o)||o.kind==='photo');$('photoOptions').classList.toggle('hidden',o.kind!=='photo');if(o.kind==='photo'){let q=o.photo;$('photoDetail').textContent=Object.keys(q.faces).length+' photo '+(Object.keys(q.faces).length===1?'side':'sides')+' · '+Math.round(q.width*o.width/100*10)/10+' × '+Math.round(q.depth*o.depth/100*10)/10+' × '+Math.round(q.height*o.height/100*10)/10+' m';}
  $('editFloors').min=['guard','canteen','parking'].includes(o.kind)?1:2;$('editFloors').value=o.floors;$('editWindows').value=o.windows;$('editMaterial').value=o.material;$('editColor').value=o.color||(o.material==='concrete'?'#9ba6a8':o.material==='smooth'?'#d1c8b6':o.material==='brick'?'#965743':null)||({one:'#aa6c55',two:'#a7624a',three:'#bf925e',four:'#ad6e5d',generic:'#a65f4c'}[o.kind]||'#a65f4c');
@@ -748,9 +770,11 @@ $('editName').onchange=e=>{let name=e.target.value.trim().slice(0,45);if(name)ed
 for(let [id,key,min,max] of [['editX','x',west,176],['editZ','z',west,176],['editFloors','floors',2,8]])$(id).onchange=e=>editProperty(key,Math.round(limit(e.target.value,key==='floors'&&['guard','canteen'].includes(getSelected()?.kind)?1:min,max,getSelected()?.[key]||min)));
 for(let field of ['Rotation','Width','Depth','Height']){let key=field.toLowerCase(),el=$('edit'+field);el.oninput=()=>{sizeOutput(field)};el.onchange=()=>editProperty(key,Number(el.value))}
 $('editWindows').onchange=e=>editProperty('windows',e.target.value);$('editMaterial').onchange=e=>editProperty('material',e.target.value);$('editColor').onchange=e=>editProperty('color',e.target.value);$('originalColor').onclick=()=>editProperty('color',null);
-function addObject(kind){if(layout.length>=60){stateStatus('Up to 60 objects are supported. Delete one to add another.');return}remember();let n=layout.filter(o=>o.kind===kind).length+1,name=kind==='wall'?'Brick Wall '+n:kind==='generic'?'New Building '+n:kind==='tree'?'Tree '+n:'Road '+n;
+function addObject(kind){if(layout.length>=60){stateStatus('Up to 60 objects are supported. Delete one to add another.');return}remember();let n=layout.filter(o=>o.kind===kind).length+1,name=kind==='steelGate'?'Steel Gate '+n:kind==='wall'?'Brick Wall '+n:kind==='generic'?'New Building '+n:kind==='tree'?'Tree '+n:'Road '+n;
  let pt=availablePlot();
- let o={id:'obj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),name,kind,x:pt[0],z:pt[1],rotation:0,width:100,depth:100,height:100,floors:3,windows:'standard',material:'original',color:null};if(kind==='wall')Object.assign(o,{width:20,height:2.4,depth:.4,color:'#965743',material:'brick'});layout.push(o);selectedId=o.id;commit();stateStatus(name+' added. Drag it to position.')}
+ let o={id:'obj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),name,kind,x:pt[0],z:pt[1],rotation:0,width:100,depth:100,height:100,floors:3,windows:'standard',material:'original',color:null};if(kind==='steelGate')Object.assign(o,{width:6,height:2.4,depth:.3,open:false});if(kind==='wall')Object.assign(o,{width:20,height:2.4,depth:.4,color:'#965743',material:'brick'});layout.push(o);selectedId=o.id;commit();stateStatus(name+' added. Drag it to position.')}
+if($('addSteelGate'))$('addSteelGate').onclick=()=>addObject('steelGate');
+if($('gateState'))$('gateState').onclick=()=>{let o=getSelected();if(o?.kind==='steelGate')editProperty('open',!o.open)};
 const wallButton=$('addWall')||document.createElement('button');wallButton.id='addWall';wallButton.textContent='+ Brick wall';
 wallButton.onclick=()=>{addObject('wall');$('editorMap').parentElement.scrollTop=0};
 if(!wallButton.parentElement){$('closeEditor').before(wallButton);wallButton.style.cssText='background:#c7f48b;color:#173125;font-size:13px;font-weight:700;padding:0 10px'}
@@ -763,7 +787,7 @@ $('importLayout').onclick=()=>$('layoutFile').click();
 $('layoutFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>25000000)throw Error('Too large');let next=cleanLayout(JSON.parse(await f.text()));if(!next||!next.length)throw Error('Invalid layout');remember();layout=next;selectedId=layout[0].id;commit();stateStatus('Layout imported. Save to keep it.')}catch(_){stateStatus('Could not import: choose a valid campus layout JSON.')}e.target.value=''};
 $('saveLayout').onclick=async()=>{let b=$('saveLayout'),text=JSON.stringify(layout);b.disabled=true;b.textContent='Saving…';try{try{await layoutDB('readwrite',text)}catch(_){localStorage.setItem(STORE,text)}savedJSON=text;try{localStorage.setItem(STORE+'-expanded','1')}catch{}stateStatus('✓ Saved in this browser.');toast('Campus layout saved')}catch(e){stateStatus('Could not save: browser storage is full or unavailable. Export JSON to keep a copy.')}finally{b.disabled=false;b.textContent='Save layout'}};
 function mapWorld(e){let r=editorMap.getBoundingClientRect();return {x:unx((e.clientX-r.left)/r.width*ew),z:unz((e.clientY-r.top)/r.height*eh)}}
-editorMap.addEventListener('pointerdown',e=>{if(!editing)return;e.preventDefault();let p=mapWorld(e),found=[...layout].reverse().find(o=>inside(selectedShape(o),p.x,p.z,o.kind==='wall'?4:2));if(found){selectObject(found.id);mapDrag={id:found.id,dx:found.x-p.x,dz:found.z-p.z,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId)}else if(getSelected()){let o=getSelected();mapDrag={id:o.id,dx:0,dz:0,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId);o.x=limit(Math.round(p.x),west,176,0);o.z=limit(Math.round(p.z),west,176,0);mapDrag.moved=true;drawEditorMap()}});
+editorMap.addEventListener('pointerdown',e=>{if(!editing)return;e.preventDefault();let p=mapWorld(e),found=[...layout].reverse().find(o=>inside(selectedShape(o),p.x,p.z,linear(o)?4:2));if(found){selectObject(found.id);mapDrag={id:found.id,dx:found.x-p.x,dz:found.z-p.z,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId)}else if(getSelected()){let o=getSelected();mapDrag={id:o.id,dx:0,dz:0,snapshot:copy(layout),moved:false};editorMap.setPointerCapture(e.pointerId);o.x=limit(Math.round(p.x),west,176,0);o.z=limit(Math.round(p.z),west,176,0);mapDrag.moved=true;drawEditorMap()}});
 editorMap.addEventListener('pointermove',e=>{if(!mapDrag)return;let p=mapWorld(e),o=layout.find(o=>o.id===mapDrag.id);if(!o)return;let x=limit(Math.round(p.x+mapDrag.dx),west,176,0),z=limit(Math.round(p.z+mapDrag.dz),west,176,0);if(x===o.x&&z===o.z)return;o.x=x;o.z=z;mapDrag.moved=true;$('editX').value=x;$('editZ').value=z;drawEditorMap()});
 function finishDrag(){if(!mapDrag)return;let d=mapDrag;mapDrag=null;if(d.moved){remember(d.snapshot);commit();stateStatus('Object moved. Save to keep this layout.')}}
 editorMap.addEventListener('pointerup',finishDrag);editorMap.addEventListener('pointercancel',finishDrag);editorMap.addEventListener('lostpointercapture',finishDrag);
