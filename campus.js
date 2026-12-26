@@ -544,6 +544,69 @@ function mappedPlanting(){
  }
 }
 
+
+// Roundabout centre from the marked campus plan. Front faces the main drive.
+function roundaboutSign(){
+ const [x,z]=mapToWorld([822,1011]),angle=107*Math.PI/180,R=5.55;
+ activeSpec={x,z,rotation:107,width:100,height:100,depth:100,kind:'sign'};
+ cylinder(0,0,0,R,R,.29,'95533d',64);
+ cylinder(0,.29,0,R+.035,R+.035,.055,'b67855',64);
+ cylinder(0,.345,0,R-.23,R-.23,.035,'77a44c',64);
+ for(let row=0;row<3;row++)for(let i=0;i<70;i++){
+  let a=(i+(row%2)*.5)*Math.PI/35,b=a+.087;
+  const p=(t,y)=>[R*Math.sin(t),y,R*Math.cos(t)];
+  let y=.012+row*.093;
+  quad(p(a,y),p(b,y),p(b,y+.083),p(a,y+.083),tone(['ab6047','a05b42','b66d50'][(i+row)%3],.9+.1*Math.cos(a)))
+ }
+ for(let k=0;k<15;k++){let a=.42+k*.16;bush(4.72*Math.cos(a),-4.72*Math.sin(a),.7,k%2?'507733':'608a42')}
+ for(let side of [-1,1])tree(side*3.26,-3.18,1.34);
+ // Solid freestanding lettering. Extrude the individual strokes and curved bowls.
+ const loop=(a,b,c=.5,r=.5)=>Array.from({length:17},(_,i)=>{let t=a+(b-a)*i/16;return [c+r*Math.cos(t),.5+.5*Math.sin(t)]});
+ const C=loop(.66,2*Math.PI-.66);
+ const glyph={
+ I:[[[0,1],[1,1]],[[.5,1],[.5,0]],[[0,0],[1,0]]],
+ D:[[[0,0],[0,1],...loop(Math.PI/2,-Math.PI/2,.23,.77),[0,0]]],
+ O:[loop(0,2*Math.PI)],N:[[[0,0],[0,1],[1,0],[1,1]]],
+ '’':[[[.8,1.03],[.15,.82]]],T:[[[0,1],[1,1]],[[.5,1],[.5,0]]],
+ L:[[[0,1],[0,0],[1,0]]],V:[[[0,1],[.5,0],[1,1]]],
+ E:[[[1,1],[0,1],[0,0],[1,0]],[[0,.5],[.86,.5]]],
+ A:[[[0,0],[.5,1],[1,0]],[[.19,.34],[.81,.34]]],
+ K:[[[0,1],[0,0]],[[1,1],[0,.44]],[[.37,.64],[1,0]]],
+ G:[loop(.7,Math.PI*1.87),[[.958,.3],[.958,.46],[.58,.46]]],C:[C]};
+ const phrase='I DON’T LOVE AKGEC';
+ const width=c=>c===' '? .22:c==='’'?.085:c==='I'?.26:.46;
+ const advance=c=>width(c)+(c===' '?0:.245);
+ let cursor=-[...phrase].reduce((a,c)=>a+advance(c),0)/2+.1225;
+ const front=tone('175434'),back=tone('103b26');
+ function stroke(a,b){
+  let dx=b[0]-a[0],dy=b[1]-a[1],scale=.082/Math.hypot(dx,dy);
+  let P=(p,k,d)=>[p[0]-k*dy*scale,p[1]+k*dx*scale,d];
+  let q=[P(a,1,.098),P(b,1,.098),P(b,-1,.098),P(a,-1,.098)],v=q.map(p=>[p[0],p[1],-.098]);
+  quad(...q,front);quad(...v,back);
+  for(let i of [0,2])quad(q[i],q[i+1],v[i+1],v[i],tone('297749',i===0?1:.68))
+ }
+ function joint([u,v]){
+  const p=(a,d)=>[u+.082*Math.cos(a),v+.082*Math.sin(a),d];
+  for(let j=0;j<8;j++){let a=j*Math.PI/4,b=a+Math.PI/4;
+   tri([u,v,.098],p(a,.098),p(b,.098),front);tri([u,v,-.098],p(a,-.098),p(b,-.098),back);
+   quad(p(a,.098),p(b,.098),p(b,-.098),p(a,-.098),tone('24643f',.86+.19*Math.sin(a)))}
+ }
+ for(const ch of phrase){
+  let w=width(ch);
+  if(ch!==' '&&ch!=='’')cylinder(cursor+w/2,.38,-.135,.032,.032,1.08,'43884b',8);
+  for(const line of glyph[ch]||[]){
+   const points=line.map(([u,v])=>[cursor+u*w,1.07+v*.87]);
+   points.forEach((p,i)=>{joint(p);if(i)stroke(points[i-1],p)})
+  }
+  cursor+=advance(ch)
+ }
+ box(0,1.06,-.16,10.25,.045,.055,'387744');
+ activeSpec=null;
+ colliders.push({x,z,w:10.55,d:.4,angle});
+ const n=addLand('Roundabout sign',x,z,10.6,2,x-10.7*Math.sin(angle),z+10.7*Math.cos(angle),angle,'sign');
+ n.pitch=-.04;n.top=2.1;n.angle=angle;n.grid=gridAt(x,z)
+}
+
 function generateScene(){
  V.length=C.length=faces.length=colliders.length=land.length=labels.length=roads.length=greenery.length=photoFaces.length=0;seed=573;
  flat(0,0,900,900,'87a163',-.05);
@@ -573,7 +636,7 @@ function generateScene(){
    if([-13,57,78].some(v=>Math.abs(v-z)<4))continue;
    tree(x,z,.90+rnd()*.30,0);if(Math.round((z+65)/12.2)%2===0)lamp(side*7.9,z+3.1);
  }
- }else mappedPlanting();
+ }else {mappedPlanting();roundaboutSign()}
  // Border planting outside the grounds, not additional campus buildings.
 
  land.sort((a,b)=>a.desc==='gate'?-1:b.desc==='gate'?1:0);
@@ -640,14 +703,14 @@ function drawMap(){
  ctx.setLineDash([]);ctx.strokeStyle='#b2c99a';ctx.lineWidth=1.3;ctx.strokeRect(mx(-120),mz(-120),240*scaleX,240*scaleZ);
  for(let o of roads){ctx.fillStyle=o.type==='road'?'#929a94':'#6d8170';mapRect(o.x,o.z,o.w,o.d,o.angle||0)}
  for(let wall of layout)if(linear(wall)){ctx.fillStyle=wall.kind==='steelGate'?'#b9d9ed':'#ffb695';mapRect(wall.x,wall.z,wall.width,Math.max(3,wall.depth),wall.rotation*Math.PI/180)}
- for(let o of land){ctx.fillStyle=o.desc==='parking'?'#aeb6bf':o.desc==='garden'?'#84ad61':o.desc==='gate'?'#dfcaab':visited.has(o.name)?'#afca90':'#c78768';if(o.outline){ctx.save();ctx.translate(mx(o.x),mz(o.z));ctx.scale(scaleX,scaleZ);ctx.rotate(o.angle||0);plotShape(ctx,o,layout.find(a=>a.id===o.id));ctx.restore()}else mapRect(o.x,o.z,o.w,o.d,o.angle||0);ctx.fillStyle='#26372b';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(o.grid||'',mx(o.x),mz(o.z)+3)}
+ for(let o of land){if(o.desc==='sign'){ctx.fillStyle='#bce981';ctx.beginPath();ctx.arc(mx(o.x),mz(o.z),3.6,0,Math.PI*2);ctx.fill();continue}ctx.fillStyle=o.desc==='parking'?'#aeb6bf':o.desc==='garden'?'#84ad61':o.desc==='gate'?'#dfcaab':visited.has(o.name)?'#afca90':'#c78768';if(o.outline){ctx.save();ctx.translate(mx(o.x),mz(o.z));ctx.scale(scaleX,scaleZ);ctx.rotate(o.angle||0);plotShape(ctx,o,layout.find(a=>a.id===o.id));ctx.restore()}else mapRect(o.x,o.z,o.w,o.d,o.angle||0);ctx.fillStyle='#26372b';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(o.grid||'',mx(o.x),mz(o.z)+3)}
  for(let light of layout)if(light.kind==='lamp'){ctx.fillStyle='#ffdc85';ctx.beginPath();ctx.arc(mx(light.x),mz(light.z),2,0,Math.PI*2);ctx.fill()}
  for(let [x,z,s] of greenery){ctx.fillStyle='#23452e';ctx.beginPath();ctx.arc(mx(x),mz(z),1.3*s,0,Math.PI*2);ctx.fill()}
  ctx.fillStyle='#cfe0b7';ctx.font='bold 9px system-ui';ctx.textAlign='left';
  for(let r=0;r<6;r++)for(let c=0;c<6;c++)ctx.fillText(GRID[r][c],mx(-176+c*60),mz(-169+r*60));
  ctx.save();ctx.translate(mx(pos.x),mz(pos.z));ctx.rotate(yaw);ctx.shadowColor='#c7f48b';ctx.shadowBlur=7;ctx.fillStyle='#dbffa3';ctx.strokeStyle='#203627';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(-5,5);ctx.lineTo(0,3);ctx.lineTo(5,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
-minimap.addEventListener('click',e=>{let r=minimap.getBoundingClientRect(),x=mapL+((e.clientX-r.left)/r.width*mapW)/scaleX,z=mapT+((e.clientY-r.top)/r.height*mapH)/scaleZ;let l=land.find(o=>inside(o,x,z,1));if(l){go(l);return}if(editing)return;x=clamp(x,west-2,178);z=clamp(z,-178,194);if(blocked(x,z)){toast('Choose an open area');return}enter();overview=false;$('overview').classList.remove('active');pos.x=x;pos.z=z;jumpY=jumpV=0;toast('Plot '+gridAt(x,z));drawMap();canvas.focus()});
+minimap.addEventListener('click',e=>{let r=minimap.getBoundingClientRect(),x=mapL+((e.clientX-r.left)/r.width*mapW)/scaleX,z=mapT+((e.clientY-r.top)/r.height*mapH)/scaleZ;let l=land.find(o=>o.desc==='sign'?Math.hypot(o.x-x,o.z-z)<6:inside(o,x,z,1));if(l){go(l);return}if(editing)return;x=clamp(x,west-2,178);z=clamp(z,-178,194);if(blocked(x,z)){toast('Choose an open area');return}enter();overview=false;$('overview').classList.remove('active');pos.x=x;pos.z=z;jumpY=jumpV=0;toast('Plot '+gridAt(x,z));drawMap();canvas.focus()});
 $('start').onclick=()=>{const gate=land.find(o=>o.desc==='gate');if(gate)go(gate);else{enter();overview=false;$('overview').classList.remove('active');canvas.focus()}};$('overview').onclick=()=>{if(editing){mapAngle+=Math.PI/4;return}enter();overview=!overview;$('overview').classList.toggle('active',overview);$('mode').textContent=overview?'BIRD’S-EYE VIEW':'FREE ROAM';if(document.pointerLockElement)document.exitPointerLock();toast(overview?'Drag to rotate the campus':'Back to free roam')};
 $('light').onclick=()=>{night=!night;$('light').textContent=night?'☾ Dusk':'☀ Day';$('light').classList.toggle('active',night)};
 $('help').onclick=()=>{$('keys').classList.toggle('show');$('help').classList.toggle('active')};
