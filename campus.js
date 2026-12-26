@@ -27,7 +27,7 @@ const copy=o=>JSON.parse(JSON.stringify(o));
 const limit=(n,a,b,def)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Number(n))):def;
 const gardenSize={'garden-west':[20,24],'garden-east':[25,20],'garden-csit':[60,54]};
 const linear=o=>o?.kind==='wall'||o?.kind==='steelGate';
-const kinds=['steelGate','wall','parking','canteen','mechanical','hostel','arc','guard','library','csit','one','two','three','four','generic','photo','tree','road','gate','tall','admin','garden'];const isBuilding=o=>!!o&&!['steelGate','wall','tree','road','gate','garden','parking'].includes(o.kind);
+const kinds=['lamp','steelGate','wall','parking','canteen','mechanical','hostel','arc','guard','library','csit','one','two','three','four','generic','photo','tree','road','gate','tall','admin','garden'];const isBuilding=o=>!!o&&!['lamp','steelGate','wall','tree','road','gate','garden','parking'].includes(o.kind);
 const photoSides=['front','back','left','right','roof'];
 function cleanPhoto(p){let sideData={};for(let side of photoSides){let data=p?.faces?.[side];if(typeof data==='string'&&data.length<=500000&&/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(data))sideData[side]=data}return {width:limit(p?.width,4,70,24),depth:limit(p?.depth,4,55,16),height:limit(p?.height,3,45,12),faces:sideData}}
 function cleanLayout(list){if(!Array.isArray(list)||list.length>60||!list.length)return null;const seen=new Set();return list.filter(o=>o&&kinds.includes(o.kind)&&typeof o.id==='string'&&!seen.has(o.id)&&(seen.add(o.id),true)).map(o=>({id:o.id.slice(0,60), name:String(o.name||'Object').slice(0,45),kind:o.kind,x:limit(o.x,west,176,0),z:limit(o.z,west,176,0),rotation:limit(o.rotation,0,359,0),...(o.kind==='steelGate'?{open:o.open===true}:{}),width:o.kind==='steelGate'?limit(o.width,2,24,6):linear(o)?limit(o.width,1,100,20):limit(o.width,45,170,100),depth:linear(o)?limit(o.depth,.2,1.5,.4):limit(o.depth,45,220,100),height:linear(o)?limit(o.height,.5,6,2.4):limit(o.height,55,150,100),floors:Math.round(limit(o.floors,['guard','canteen','parking'].includes(o.kind)?1:2,8,3)),windows:['standard','fewer','more','none'].includes(o.windows)?o.windows:'standard',material:['original','brick','smooth','concrete'].includes(o.material)?o.material:'original',color:typeof o.color==='string'&&/^#[0-9a-f]{6}$/i.test(o.color)?o.color:null,...(o.kind==='photo'?{photo:cleanPhoto(o.photo)}:{})}));}
@@ -493,6 +493,9 @@ function steelGate(o){
  activeSpec=null
 }
 function emitObject(o){
+ if(o.kind==='lamp'){
+  activeSpec=o;lamp(0,0);cylinder(0,0,0,.19,.13,.36,'35494b',8);activeSpec=null;return
+ }
  if(o.kind==='steelGate'){steelGate(o);return}
  if(linear(o)){
   // Use physical dimensions so that brick courses retain their scale when resized.
@@ -646,6 +649,7 @@ function drawMap(){
  for(let o of roads){ctx.fillStyle=o.type==='road'?'#929a94':'#6d8170';mapRect(o.x,o.z,o.w,o.d,o.angle||0)}
  for(let wall of layout)if(linear(wall)){ctx.fillStyle=wall.kind==='steelGate'?'#b9d9ed':'#ffb695';mapRect(wall.x,wall.z,wall.width,Math.max(3,wall.depth),wall.rotation*Math.PI/180)}
  for(let o of land){ctx.fillStyle=o.desc==='parking'?'#aeb6bf':o.desc==='garden'?'#84ad61':o.desc==='gate'?'#dfcaab':visited.has(o.name)?'#afca90':'#c78768';if(o.outline){ctx.save();ctx.translate(mx(o.x),mz(o.z));ctx.scale(scaleX,scaleZ);ctx.rotate(o.angle||0);plotShape(ctx,o,layout.find(a=>a.id===o.id));ctx.restore()}else mapRect(o.x,o.z,o.w,o.d,o.angle||0);ctx.fillStyle='#26372b';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(o.grid||'',mx(o.x),mz(o.z)+3)}
+ for(let light of layout)if(light.kind==='lamp'){ctx.fillStyle='#ffdc85';ctx.beginPath();ctx.arc(mx(light.x),mz(light.z),2,0,Math.PI*2);ctx.fill()}
  for(let [x,z,s] of greenery){ctx.fillStyle='#23452e';ctx.beginPath();ctx.arc(mx(x),mz(z),1.3*s,0,Math.PI*2);ctx.fill()}
  ctx.fillStyle='#cfe0b7';ctx.font='bold 9px system-ui';ctx.textAlign='left';
  for(let r=0;r<6;r++)for(let c=0;c<6;c++)ctx.fillText(GRID[r][c],mx(-176+c*60),mz(-169+r*60));
@@ -707,7 +711,7 @@ function renderSoft(m,sky,fog,tint,dark,t,cp){
 let editing=false,selectedId=layout[0]?.id||null,history=[],savedJSON=JSON.stringify(layout),mapDrag=null;
 const editorMap=$('editorMap'), ec=editorMap.getContext('2d'),ew=310,eh=310;
 const ex=x=>(x-left)/span*ew,ez=z=>(z+186)/390*eh,unx=x=>x/ew*span+left,unz=z=>z/eh*390-186;
-const footprint={parking:[128,15],hostel:[38,23],mechanical:[56,21],canteen:[20,25],guard:[15,12],arc:[56,35],library:[32,22],csit:[73,47],gate:[86,16],tall:[86,27],admin:[45,31],garden:[46,46],one:[42,19],two:[46,28],three:[36,24],four:[43,22],generic:[23,15],tree:[5,5],road:[8,28]};
+const footprint={lamp:[5,5],parking:[128,15],hostel:[38,23],mechanical:[56,21],canteen:[20,25],guard:[15,12],arc:[56,35],library:[32,22],csit:[73,47],gate:[86,16],tall:[86,27],admin:[45,31],garden:[46,46],one:[42,19],two:[46,28],three:[36,24],four:[43,22],generic:[23,15],tree:[5,5],road:[8,28]};
 function getSelected(){return layout.find(o=>o.id===selectedId)}
 function selectedShape(o){if(linear(o))return {x:o.x,z:o.z,w:o.width,d:o.depth,angle:o.rotation*Math.PI/180};let sz=gardenSize[o.id]||(o.kind==='photo'?[o.photo.width,o.photo.depth]:footprint[o.kind]||footprint.generic);return {x:o.x,z:o.z,w:sz[0]*o.width/100,d:sz[1]*o.depth/100,angle:o.rotation*Math.PI/180}}
 function dirty(){return JSON.stringify(layout)!==savedJSON}
@@ -724,7 +728,7 @@ function drawEditorMap(){if(!editing)return;
    ec.save();ec.translate(ex(s.x),ez(s.z));ec.scale(ew/span,eh/390);ec.rotate(s.angle);
    ec.fillStyle=sel?'#ccf58b':o.kind==='tree'||o.kind==='garden'?'#82ad60':['road','parking'].includes(o.kind)?'#a4a89b':o.kind==='gate'?'#ddc5a1':o.color||'#c78769';
    ec.strokeStyle=sel?'#ecffc7':'#243e31';ec.lineWidth=sel?1.2:.65;
-   if(linear(o)){ec.fillStyle=sel?'#ceff81':o.kind==='steelGate'?'#b9d9ed':'#ffb695';ec.fillRect(-s.w/2,-1.8,s.w,3.6)}else if(plotShape(ec,land.find(a=>a.id===o.id),o)){ec.stroke()}else if(o.kind==='tree'){ec.beginPath();ec.ellipse(0,0,s.w/2,s.d/2,0,0,Math.PI*2);ec.fill();ec.stroke()}else{ec.fillRect(-s.w/2,-s.d/2,s.w,s.d);ec.strokeRect(-s.w/2,-s.d/2,s.w,s.d)}
+   if(o.kind==='lamp'){ec.fillStyle=sel?'#ceff81':'#ffdc85';ec.beginPath();ec.arc(0,0,4,0,Math.PI*2);ec.fill();ec.stroke();ec.fillRect(2,-1,5,2)}else if(linear(o)){ec.fillStyle=sel?'#ceff81':o.kind==='steelGate'?'#b9d9ed':'#ffb695';ec.fillRect(-s.w/2,-1.8,s.w,3.6)}else if(plotShape(ec,land.find(a=>a.id===o.id),o)){ec.stroke()}else if(o.kind==='tree'){ec.beginPath();ec.ellipse(0,0,s.w/2,s.d/2,0,0,Math.PI*2);ec.fill();ec.stroke()}else{ec.fillRect(-s.w/2,-s.d/2,s.w,s.d);ec.strokeRect(-s.w/2,-s.d/2,s.w,s.d)}
    if(sel){ec.strokeStyle='#d9ff9e';ec.setLineDash([1.5,2]);ec.strokeRect(-s.w/2-2,-s.d/2-2,s.w+4,s.d+4);ec.setLineDash([])}
    ec.restore();if(isBuilding(o)||o.kind==='parking'||o.kind==='garden'||o.kind==='gate'){ec.fillStyle=sel?'#193323':'#223b2f';ec.font='bold 9px system-ui';ec.textAlign='center';ec.fillText(({gate:'Gate',tall:'6-storey',admin:'Admin',two:'Pillars',garden:'Garden'}[o.kind]||o.name),ex(o.x),ez(o.z)+3,Math.max(10,s.w*ew/span-3))}
  }
@@ -770,9 +774,10 @@ $('editName').onchange=e=>{let name=e.target.value.trim().slice(0,45);if(name)ed
 for(let [id,key,min,max] of [['editX','x',west,176],['editZ','z',west,176],['editFloors','floors',2,8]])$(id).onchange=e=>editProperty(key,Math.round(limit(e.target.value,key==='floors'&&['guard','canteen'].includes(getSelected()?.kind)?1:min,max,getSelected()?.[key]||min)));
 for(let field of ['Rotation','Width','Depth','Height']){let key=field.toLowerCase(),el=$('edit'+field);el.oninput=()=>{sizeOutput(field)};el.onchange=()=>editProperty(key,Number(el.value))}
 $('editWindows').onchange=e=>editProperty('windows',e.target.value);$('editMaterial').onchange=e=>editProperty('material',e.target.value);$('editColor').onchange=e=>editProperty('color',e.target.value);$('originalColor').onclick=()=>editProperty('color',null);
-function addObject(kind){if(layout.length>=60){stateStatus('Up to 60 objects are supported. Delete one to add another.');return}remember();let n=layout.filter(o=>o.kind===kind).length+1,name=kind==='steelGate'?'Steel Gate '+n:kind==='wall'?'Brick Wall '+n:kind==='generic'?'New Building '+n:kind==='tree'?'Tree '+n:'Road '+n;
+function addObject(kind){if(layout.length>=60){stateStatus('Up to 60 objects are supported. Delete one to add another.');return}remember();let n=layout.filter(o=>o.kind===kind).length+1,name=kind==='lamp'?'Street Lamp '+n:kind==='steelGate'?'Steel Gate '+n:kind==='wall'?'Brick Wall '+n:kind==='generic'?'New Building '+n:kind==='tree'?'Tree '+n:'Road '+n;
  let pt=availablePlot();
  let o={id:'obj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),name,kind,x:pt[0],z:pt[1],rotation:0,width:100,depth:100,height:100,floors:3,windows:'standard',material:'original',color:null};if(kind==='steelGate')Object.assign(o,{width:6,height:2.4,depth:.3,open:false});if(kind==='wall')Object.assign(o,{width:20,height:2.4,depth:.4,color:'#965743',material:'brick'});layout.push(o);selectedId=o.id;commit();stateStatus(name+' added. Drag it to position.')}
+if($('addLamp'))$('addLamp').onclick=()=>addObject('lamp');
 if($('addSteelGate'))$('addSteelGate').onclick=()=>addObject('steelGate');
 if($('gateState'))$('gateState').onclick=()=>{let o=getSelected();if(o?.kind==='steelGate')editProperty('open',!o.open)};
 const wallButton=$('addWall')||document.createElement('button');wallButton.id='addWall';wallButton.textContent='+ Brick wall';
